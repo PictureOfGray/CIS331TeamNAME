@@ -1,0 +1,15 @@
+TODO By Friday:
+-Implement GUI interface, more-or-less following wireframes
+    -Make sure the User doesn't see IDs/primary keys, instead handling that programatically 
+    (i.e. if i click on an item code logic finds and provides ID)
+    -Create new entities (using update logic for good code reuse)
+    -Display associate records. i.e. Click on auction, see its items
+    -Display payment plan, reports, graphs, etc.
+-Implement SQL database that more-or-less follows ERD
+    -Ditch file loading/saving
+    -Make script as described in specs to create and insert DB data
+    -Do we work with the database in real time, or load db, make changes, and save db?
+    -Use join queries effectively. i.e. an auction displays its bidders names, etc.
+-(update ERD and/or wireframes as needed)
+-Record presentation on Thurs or Friday
+    -Good heavens that's a whole laundry list
