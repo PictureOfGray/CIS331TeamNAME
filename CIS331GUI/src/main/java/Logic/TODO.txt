@@ -13,3 +13,13 @@ TODO By Friday:
 -(update ERD and/or wireframes as needed)
 -Record presentation on Thurs or Friday
     -Good heavens that's a whole laundry list
+
+-Division of labor:
+    -GUI:
+        -Tyler, Mason, Daniel
+    -SQL:
+        -Laura, Dorian, Yuyao, Qiu
+    -Other:
+        -Dorian will think of answers to the presentation
+        -Dorian will figure out the feedback from the last two projects
+        -Daniel will flex on other things
