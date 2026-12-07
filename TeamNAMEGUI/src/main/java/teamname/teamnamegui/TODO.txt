@@ -11,7 +11,7 @@ TODO By Friday:
     -Do we work with the database in real time, or load db, make changes, and save db?
     -Use join queries effectively. i.e. an auction displays its bidders names, etc.
 -(update ERD and/or wireframes as needed)
--Record presentation on Thurs or Friday
+-Record presentation on Friday from 3:30-6
     -Good heavens that's a whole laundry list
 
 -Division of labor:
