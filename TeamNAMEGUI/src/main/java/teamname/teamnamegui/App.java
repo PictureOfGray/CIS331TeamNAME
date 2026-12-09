@@ -31,17 +31,30 @@ public class App extends Application {
         stage.setScene(scene);
         stage.show();
         
+        
+        // comment this out once we don't need it (i.e. before submission)
+        createAllTables();
+        insertDummyValues();
+        
+    }
+
+    public static void main(String[] args) {
+        launch();
+    }
+    
+    
+    // USED FOR TESTING
+    private void createAllTables() {
+                
         // I really hope this works. Just put this in pre-emptively =======
-        String dropTables = "DROP TABLE IF EXISTS payment;\n" +
-            "DROP TABLE IF EXISTS payment_plan;\n" +
-            "DROP TABLE IF EXISTS sale;\n" +
-            "DROP TABLE IF EXISTS bid;\n" +
-            "DROP TABLE IF EXISTS item;\n" +
-            "DROP TABLE IF EXISTS category;\n" +
-            "DROP TABLE IF EXISTS potentialseller;\n" +
-            "DROP TABLE IF EXISTS user_account;\n" +
-            "DROP TABLE IF EXISTS role;";
-        runDBQuery(dropTables, 'o');
+        runDBQuery("DROP TABLE IF EXISTS Payment", 'o');
+        runDBQuery("DROP TABLE IF EXISTS Payment_Plan", 'o');
+        runDBQuery("DROP TABLE IF EXISTS Sale", 'o');
+        runDBQuery("DROP TABLE IF EXISTS Bid", 'o');
+        runDBQuery("DROP TABLE IF EXISTS Item", 'o');
+        runDBQuery("DROP TABLE IF EXISTS Category", 'o');
+        runDBQuery("DROP TABLE IF EXISTS User_Account", 'o');
+        runDBQuery("DROP TABLE IF EXISTS Role", 'o');
         
         String createRoleTable =
             "CREATE TABLE Role (" +
@@ -140,18 +153,70 @@ public class App extends Application {
             "CONSTRAINT fk_payment_plan FOREIGN KEY (PlanID) REFERENCES Payment_Plan(PlanID)" +
             ")";
         runDBQuery(createPaymentTable, 'o');
-        
-        // THEN COMMENT OUT THE ABOVE AND UNCOMMENT AND RUN THESE FOLLOWING LINES. =====
-        String insertQuery = "INSERT INTO TESTTABLE (Names,Grades) VALUES ('Suzie',98.5)";
-        runDBQuery(insertQuery, 'o'); // No messy main() code. Just call a method!
-        
-        String selectQuery = "SELECT * FROM TestTable";
-        runDBQuery(selectQuery, 's');
-        
     }
+    
+    // USED FOR TESTING
+    private void insertDummyValues() {
+        String insertRoles =
+            "INSERT INTO Role (RoleID, RoleName) VALUES " +
+            "(1, 'Buyer'), " +
+            "(2, 'Seller'), " +
+            "(3, 'Admin')";
+        runDBQuery(insertRoles, 'o');
 
-    public static void main(String[] args) {
-        launch();
+        String insertCategories =
+            "INSERT INTO Category (CategoryID, CategoryName, Description) VALUES " +
+            "(1, 'Books', 'Books and literature'), " +
+            "(2, 'Sports', 'Sporting goods'), " +
+            "(3, 'Office', 'Office supplies'), " +
+            "(4, 'Misc', 'Miscellaneous items')";
+        runDBQuery(insertCategories, 'o');
+
+        String insertUsers =
+            "INSERT INTO User_Account " +
+            "(UserID, RoleID, Username, PasswordHash, FirstName, LastName, Email, Phone, IsActive) VALUES " +
+            "(1, 2, 'Laura', 'hash1', 'Laura', 'User', 'laura@test.com', '5551111111', TRUE), " +
+            "(2, 1, 'Tyler', 'hash2', 'Tyler', 'User', 'tyler@test.com', '5552222222', TRUE), " +
+            "(3, 1, 'Colin', 'hash3', 'Colin', 'User', 'colin@test.com', '5553333333', TRUE)";
+        runDBQuery(insertUsers, 'o');
+
+        String insertItems =
+            "INSERT INTO Item " +
+            "(ItemID, SellerID, CategoryID, Title, Description, StartingPrice, ItemStatus, CloseDate) VALUES " +
+            "(1, 1, 4, 'lorem', 'ipsum dolor sit amet', 21.99, 'OPEN', '2026-12-06'), " +
+            "(2, 1, 4, 'Sisyphus''s bolder', 'imagines him happy', 5.00, 'OPEN', '2006-04-05'), " +
+            "(3, 1, 1, 'Where the Sidewalk Ends', 'by Shel Silverstein', 100.79, 'CLOSED', '2001-03-30'), " +
+            "(4, 1, 2, 'Basketball', 'Orange and Round', 10.00, 'OPEN', '2026-11-30'), " +
+            "(5, 1, 3, 'Pen', 'Writing Utensil', 100.00, 'OPEN', '2026-12-01')";
+        runDBQuery(insertItems, 'o');
+
+        String insertBids =
+            "INSERT INTO Bid " +
+            "(BidID, BuyerID, ItemID, BidAmount, BidTime) VALUES " +
+            "(1, 2, 1, 21.99, NOW()), " +
+            "(2, 3, 2, 5.00, NOW()), " +
+            "(3, 2, 3, 100.79, NOW()), " +
+            "(4, 2, 4, 10.00, NOW()), " +
+            "(5, 2, 5, 100.00, NOW())";
+        runDBQuery(insertBids, 'o');
+
+        String insertSales =
+            "INSERT INTO Sale " +
+            "(SaleID, WinningBidID, SaleDate) VALUES " +
+            "(1, 3, '2001-03-30')";
+        runDBQuery(insertSales, 'o');
+
+        String insertPaymentPlans =
+            "INSERT INTO Payment_Plan " +
+            "(PlanID, SaleID, PlanType, TermMonths, MonthlyInterestRate, StartDate) VALUES " +
+            "(1, 1, 'Standard', 24, 0.0050, '2001-03-30')";
+        runDBQuery(insertPaymentPlans, 'o');
+
+        String insertPayments =
+            "INSERT INTO Payment " +
+            "(PaymentID, PlanID, InstallmentNo, DueDate, PrincipalDue, InterestDue, AmountPaid, PaidDate) VALUES " +
+            "(1, 1, 1, '2001-04-30', 50.00, 6.00, 56.00, '2001-04-30')";
+        runDBQuery(insertPayments, 'o');
     }
     
     // Copy and paste this method into ALL your project code freely!
