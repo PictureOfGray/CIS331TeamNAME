@@ -106,3 +106,12 @@ CREATE TABLE Payment (
         FOREIGN KEY (PlanID)
         REFERENCES Payment_Plan(PlanID)
 );
+
+CREATE TABLE PotentialSeller (
+    PotentialSellerID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    PhoneNumber VARCHAR(20),
+    EmailAddress VARCHAR(100),
+    Notes VARCHAR(255),
+    ReferringUserID INT
+);
