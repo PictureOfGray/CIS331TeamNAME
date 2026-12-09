@@ -30,6 +30,113 @@ public class App extends Application {
         var scene = new Scene(new StackPane(label), 640, 480);
         stage.setScene(scene);
         stage.show();
+        
+        // I really hope this works. =======
+        String createRoleTable =
+            "CREATE TABLE Role (" +
+            "RoleID INT AUTO_INCREMENT PRIMARY KEY, " +
+            "RoleName VARCHAR(20) NOT NULL UNIQUE" +
+            ")";
+        runDBQuery(createRoleTable, 'o');
+
+        String createCategoryTable =
+            "CREATE TABLE Category (" +
+            "CategoryID INT AUTO_INCREMENT PRIMARY KEY, " +
+            "CategoryName VARCHAR(50) NOT NULL UNIQUE, " +
+            "Description VARCHAR(255)" +
+            ")";
+        runDBQuery(createCategoryTable, 'o');
+
+        String createUserAccountTable =
+            "CREATE TABLE User_Account (" +
+            "UserID INT AUTO_INCREMENT PRIMARY KEY, " +
+            "RoleID INT NOT NULL, " +
+            "Username VARCHAR(30) NOT NULL UNIQUE, " +
+            "PasswordHash VARCHAR(255) NOT NULL, " +
+            "FirstName VARCHAR(40) NOT NULL, " +
+            "LastName VARCHAR(40) NOT NULL, " +
+            "Email VARCHAR(100) NOT NULL UNIQUE, " +
+            "Phone VARCHAR(15), " +
+            "IsActive BOOLEAN NOT NULL DEFAULT TRUE, " +
+            "CreatedDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+            "CONSTRAINT fk_user_role FOREIGN KEY (RoleID) REFERENCES Role(RoleID)" +
+            ")";
+        runDBQuery(createUserAccountTable, 'o');
+
+        String createItemTable =
+            "CREATE TABLE Item (" +
+            "ItemID INT AUTO_INCREMENT PRIMARY KEY, " +
+            "SellerID INT NOT NULL, " +
+            "CategoryID INT NOT NULL, " +
+            "Title VARCHAR(100) NOT NULL, " +
+            "Description VARCHAR(1000), " +
+            "StartingPrice DECIMAL(10,2) NOT NULL, " +
+            "ImagePath VARCHAR(255), " +
+            "ListedDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+            "CloseDate DATETIME NOT NULL, " +
+            "ItemStatus VARCHAR(10) NOT NULL, " +
+            "ClosedByAdminID INT, " +
+            "ActualCloseDate DATETIME, " +
+            "CONSTRAINT fk_item_seller FOREIGN KEY (SellerID) REFERENCES User_Account(UserID), " +
+            "CONSTRAINT fk_item_category FOREIGN KEY (CategoryID) REFERENCES Category(CategoryID), " +
+            "CONSTRAINT fk_item_admin FOREIGN KEY (ClosedByAdminID) REFERENCES User_Account(UserID)" +
+            ")";
+        runDBQuery(createItemTable, 'o');
+
+        String createBidTable =
+            "CREATE TABLE Bid (" +
+            "BidID INT AUTO_INCREMENT PRIMARY KEY, " +
+            "BuyerID INT NOT NULL, " +
+            "ItemID INT NOT NULL, " +
+            "BidAmount DECIMAL(10,2) NOT NULL, " +
+            "BidTime DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+            "CONSTRAINT fk_bid_buyer FOREIGN KEY (BuyerID) REFERENCES User_Account(UserID), " +
+            "CONSTRAINT fk_bid_item FOREIGN KEY (ItemID) REFERENCES Item(ItemID)" +
+            ")";
+        runDBQuery(createBidTable, 'o');
+
+        String createSaleTable =
+            "CREATE TABLE Sale (" +
+            "SaleID INT AUTO_INCREMENT PRIMARY KEY, " +
+            "WinningBidID INT NOT NULL UNIQUE, " +
+            "SaleDate DATETIME NOT NULL, " +
+            "CONSTRAINT fk_sale_winning_bid FOREIGN KEY (WinningBidID) REFERENCES Bid(BidID)" +
+            ")";
+        runDBQuery(createSaleTable, 'o');
+
+        String createPaymentPlanTable =
+            "CREATE TABLE Payment_Plan (" +
+            "PlanID INT AUTO_INCREMENT PRIMARY KEY, " +
+            "SaleID INT NOT NULL UNIQUE, " +
+            "PlanType VARCHAR(12) NOT NULL, " +
+            "TermMonths INT NOT NULL, " +
+            "MonthlyInterestRate DECIMAL(5,4) NOT NULL, " +
+            "StartDate DATE NOT NULL, " +
+            "CONSTRAINT fk_plan_sale FOREIGN KEY (SaleID) REFERENCES Sale(SaleID)" +
+            ")";
+        runDBQuery(createPaymentPlanTable, 'o');
+
+        String createPaymentTable =
+            "CREATE TABLE Payment (" +
+            "PaymentID INT AUTO_INCREMENT PRIMARY KEY, " +
+            "PlanID INT NOT NULL, " +
+            "InstallmentNo INT NOT NULL, " +
+            "DueDate DATE NOT NULL, " +
+            "PrincipalDue DECIMAL(10,2) NOT NULL, " +
+            "InterestDue DECIMAL(10,2) NOT NULL, " +
+            "AmountPaid DECIMAL(10,2), " +
+            "PaidDate DATE, " +
+            "CONSTRAINT fk_payment_plan FOREIGN KEY (PlanID) REFERENCES Payment_Plan(PlanID)" +
+            ")";
+        runDBQuery(createPaymentTable, 'o');
+        
+        // THEN COMMENT OUT THE ABOVE AND UNCOMMENT AND RUN THESE FOLLOWING LINES. =====
+        String insertQuery = "INSERT INTO TESTTABLE (Names,Grades) VALUES ('Suzie',98.5)";
+        runDBQuery(insertQuery, 'o'); // No messy main() code. Just call a method!
+        
+        String selectQuery = "SELECT * FROM TestTable";
+        runDBQuery(selectQuery, 's');
+        
     }
 
     public static void main(String[] args) {
