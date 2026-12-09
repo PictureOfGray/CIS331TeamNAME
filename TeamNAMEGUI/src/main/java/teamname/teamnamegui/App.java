@@ -31,7 +31,18 @@ public class App extends Application {
         stage.setScene(scene);
         stage.show();
         
-        // I really hope this works. =======
+        // I really hope this works. Just put this in pre-emptively =======
+        String dropTables = "DROP TABLE IF EXISTS payment;\n" +
+            "DROP TABLE IF EXISTS payment_plan;\n" +
+            "DROP TABLE IF EXISTS sale;\n" +
+            "DROP TABLE IF EXISTS bid;\n" +
+            "DROP TABLE IF EXISTS item;\n" +
+            "DROP TABLE IF EXISTS category;\n" +
+            "DROP TABLE IF EXISTS potentialseller;\n" +
+            "DROP TABLE IF EXISTS user_account;\n" +
+            "DROP TABLE IF EXISTS role;";
+        runDBQuery(dropTables, 'o');
+        
         String createRoleTable =
             "CREATE TABLE Role (" +
             "RoleID INT AUTO_INCREMENT PRIMARY KEY, " +

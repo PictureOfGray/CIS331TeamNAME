@@ -7,7 +7,7 @@ TODO By Friday:
     -Display payment plan, reports, graphs, etc.
 -Implement SQL database that more-or-less follows ERD
     -Ditch file loading/saving
-    -Make script as described in specs to create and insert DB data
+    -Make script as described in specs to create and insert DB data [Done, more-or-less]
     -Do we work with the database in real time, or load db, make changes, and save db?
     -Use join queries effectively. i.e. an auction displays its bidders names, etc.
 -(update ERD and/or wireframes as needed)
