@@ -19,7 +19,8 @@ import java.util.List;
  * @purpose The ONE place the GUI reads and writes data. Every method talks to the
  *          MySQL database in real time (no loading/saving files).
  *          - JOIN queries turn ID numbers into names for display.
- *          - PreparedStatements (the ? marks) keep quotes like "Sisyphus's" from breaking SQL.
+ *          - Database inputs are sent separately from the SQL text, so quotes such
+ *            as "Sisyphus's" remain ordinary text instead of changing the SQL.
  *          - After any change, every open window is told to refresh (live updates).
  */
 public class DataStore {
@@ -53,7 +54,8 @@ public class DataStore {
         T map(ResultSet rs) throws SQLException;
     }
 
-    // Fills in the ? marks of a PreparedStatement, in order
+    // Sends each value to the database separately, in parameter order.
+    // This keeps user-entered text such as names and descriptions safe and readable.
     private static void setParams(PreparedStatement ps, Object... params) throws SQLException {
         for (int i = 0; i < params.length; i++) {
             Object p = params[i];
@@ -95,7 +97,10 @@ public class DataStore {
             setParams(ps, params);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
-                return keys.next() ? keys.getInt(1) : 0;
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+                return 0;
             }
         }
     }
@@ -106,7 +111,10 @@ public class DataStore {
     }
 
     private static LocalDate toLocalDate(java.sql.Date date) {
-        return date == null ? null : date.toLocalDate();
+        if (date == null) {
+            return null;
+        }
+        return date.toLocalDate();
     }
 
     // =====================================================================
@@ -143,7 +151,10 @@ public class DataStore {
     public static User getUser(int userID) {
         try {
             List<User> found = query(USER_SELECT + "WHERE u.UserID = ?", DataStore::mapUser, userID);
-            return found.isEmpty() ? null : found.get(0);
+            if (found.isEmpty()) {
+                return null;
+            }
+            return found.get(0);
         } catch (SQLException ex) {
             throw fail("load the user", ex);
         }
@@ -230,14 +241,22 @@ public class DataStore {
 
     private static Item mapItem(ResultSet rs) throws SQLException {
         Timestamp close = rs.getTimestamp("CloseDate");
+        LocalDate closeDate = null;
+        if (close != null) {
+            closeDate = close.toLocalDateTime().toLocalDate();
+        }
         Item item = new Item(rs.getInt("ItemID"), rs.getInt("SellerID"), rs.getInt("CategoryID"),
                 rs.getString("Title"), rs.getString("Description"),
                 rs.getBigDecimal("StartingPrice").doubleValue(),
-                close == null ? null : close.toLocalDateTime().toLocalDate(),
+                closeDate,
                 rs.getString("ItemStatus"));
         BigDecimal highBid = rs.getBigDecimal("HighBid");
+        double highBidAmount = 0;
+        if (highBid != null) {
+            highBidAmount = highBid.doubleValue();
+        }
         item.setDisplayInfo(rs.getString("SellerName"), rs.getString("CategoryName"),
-                highBid == null ? 0 : highBid.doubleValue(), rs.getInt("BidCount"),
+                highBidAmount, rs.getInt("BidCount"),
                 rs.getString("HighBidder"));
         return item;
     }
@@ -275,7 +294,10 @@ public class DataStore {
 
     public static Item getItem(int itemID) {
         List<Item> found = queryItems("WHERE i.ItemID = ?", "the item", itemID);
-        return found.isEmpty() ? null : found.get(0);
+        if (found.isEmpty()) {
+            return null;
+        }
+        return found.get(0);
     }
 
     // Creates a new item (itemID 0) or updates an existing one. Same method for both.
@@ -312,9 +334,13 @@ public class DataStore {
 
     private static Bid mapBid(ResultSet rs) throws SQLException {
         Timestamp time = rs.getTimestamp("BidTime");
+        java.time.LocalDateTime bidTime = null;
+        if (time != null) {
+            bidTime = time.toLocalDateTime();
+        }
         return new Bid(rs.getInt("BidID"), rs.getInt("ItemID"), rs.getInt("BuyerID"),
                 rs.getBigDecimal("BidAmount").doubleValue(),
-                time == null ? null : time.toLocalDateTime(),
+                bidTime,
                 rs.getString("BuyerName"), rs.getString("Title"));
     }
 
@@ -366,11 +392,18 @@ public class DataStore {
     public static Bid closeItem(Item item, User admin) {
         Bid winner;
         try {
+            Integer adminID = null;
+            if (admin != null) {
+                adminID = admin.getUserID();
+            }
             update("UPDATE Item SET ItemStatus = 'CLOSED', ClosedByAdminID = ?, ActualCloseDate = NOW() "
-                    + "WHERE ItemID = ?", admin == null ? null : admin.getUserID(), item.getItemID());
+                    + "WHERE ItemID = ?", adminID, item.getItemID());
 
             List<Bid> bids = getBidsForItem(item);  // highest bid is first
-            winner = bids.isEmpty() ? null : bids.get(0);
+            winner = null;
+            if (!bids.isEmpty()) {
+                winner = bids.get(0);
+            }
 
             if (winner != null) {
                 List<Integer> existingSale = query("SELECT SaleID FROM Sale WHERE WinningBidID = ?",
@@ -404,12 +437,24 @@ public class DataStore {
         LocalDate start = toLocalDate(rs.getDate("StartDate"));
         String type = rs.getString("PlanType");
         int term = rs.getInt("TermMonths");
+
+        if (type == null) {
+            type = "Standard";
+        }
+        if (term == 0) {
+            term = 12;
+        }
+        double monthlyRate = 0.005;
+        if (rate != null) {
+            monthlyRate = rate.doubleValue();
+        }
+        if (start == null) {
+            start = LocalDate.now();
+        }
+
         return new PaymentPlan(rs.getInt("PlanID"), rs.getInt("SaleID"), rs.getString("Title"),
                 rs.getString("BuyerName"), rs.getBigDecimal("BidAmount").doubleValue(),
-                type == null ? "Standard" : type,
-                term == 0 ? 12 : term,
-                rate == null ? 0.005 : rate.doubleValue(),
-                start == null ? LocalDate.now() : start);
+                type, term, monthlyRate, start);
     }
 
     // Every item this buyer has won, with its payment plan if one is saved

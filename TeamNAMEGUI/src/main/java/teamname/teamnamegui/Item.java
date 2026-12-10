@@ -11,7 +11,7 @@ import java.time.LocalDate;
  */
 public class Item {
 
-    // ----- columns of the Item table -----
+    // columns of the Item table
     private int itemID;            // 0 = new item, not saved yet
     private int sellerID;
     private int categoryID;
@@ -21,7 +21,7 @@ public class Item {
     private LocalDate closeDate;
     private String status;         // "OPEN" or "CLOSED"
 
-    // ----- display values filled in by JOIN queries -----
+    // display values filled in by JOIN queries
     private String sellerName = "";
     private String categoryName = "";
     private double highBid;

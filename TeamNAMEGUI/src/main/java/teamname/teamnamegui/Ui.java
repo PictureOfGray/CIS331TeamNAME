@@ -33,7 +33,10 @@ public class Ui {
     public static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MM/dd/yyyy");
     public static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("MM/dd/yyyy h:mm a");
 
-    // ----- pop-up messages -----
+    // pop-up messages
+
+    // Alert is JavaFX's standard modal dialog. showAndWait() blocks this window
+    // until the user closes the dialog.
     public static void error(String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR, message);
         alert.setHeaderText(null);
@@ -57,7 +60,7 @@ public class Ui {
         return answer.isPresent() && answer.get() == ButtonType.YES;
     }
 
-    // ----- formatting / parsing -----
+    // formatting / parsing
     public static String money(double amount) {
         return MONEY.format(amount);
     }
@@ -71,9 +74,10 @@ public class Ui {
         }
     }
 
-    // ----- forms -----
+    // forms
 
-    // A two-column form layout: labels on the left (never cut off), inputs on the right
+    // GridPane lays out children by row and column. It gives us a two-column form:
+    // labels on the left (never cut off) and resizable inputs on the right.
     public static GridPane formGrid() {
         GridPane grid = new GridPane();
         grid.setHgap(10);
@@ -87,9 +91,11 @@ public class Ui {
         return grid;
     }
 
-    // ----- tables -----
+    // tables
 
-    // Makes a text column. "getter" picks what to show, e.g. Item::getTitle
+    // TableColumn describes how one field appears. cellValueFactory reads a model
+    // object for the row and exposes a JavaFX ObservableValue for that cell.
+    // The getter chooses the text, for example Item::getTitle.
     public static <T> TableColumn<T, String> column(String title, Function<T, String> getter, double width) {
         TableColumn<T, String> col = new TableColumn<>(title);
         col.setCellValueFactory(cell -> new SimpleStringProperty(getter.apply(cell.getValue())));

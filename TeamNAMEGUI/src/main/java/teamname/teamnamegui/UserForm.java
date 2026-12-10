@@ -22,6 +22,8 @@ public class UserForm {
 
     public static void show(User existing, String presetRole, Consumer<User> onSaved) {
         Stage stage = new Stage();
+        // APPLICATION_MODAL stops interaction with the application's other windows
+        // until this form is closed.
         stage.initModality(Modality.APPLICATION_MODAL);
         stage.setTitle(existing == null ? "New User" : "Edit User");
 
@@ -46,6 +48,8 @@ public class UserForm {
         Button saveBtn = new Button("Save");
         saveBtn.setDefaultButton(true);
         Button cancelBtn = new Button("Cancel");
+        // setOnAction receives a JavaFX ActionEvent when the button is clicked.
+        // stage.close() removes this window and returns control to its owner.
         cancelBtn.setOnAction(e -> stage.close());
 
         saveBtn.setOnAction(e -> {

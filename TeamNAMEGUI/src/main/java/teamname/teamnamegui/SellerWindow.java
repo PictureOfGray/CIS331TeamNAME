@@ -22,10 +22,12 @@ import javafx.stage.Stage;
 public class SellerWindow {
 
     public static void show() {
+        // Each window has its own Stage. Controls and layout Nodes are added to
+        // a Scene and then attached to this Stage with setScene(...).
         Stage stage = new Stage();
         stage.setTitle("EZAuction - Seller");
 
-        // ----- choose which seller you are -----
+        // choose which seller you are
         ComboBox<User> sellerBox = new ComboBox<>();
         sellerBox.setPromptText("Choose a seller");
         sellerBox.setPrefWidth(200);
@@ -33,7 +35,7 @@ public class SellerWindow {
         newSellerBtn.setOnAction(e -> UserForm.show(null, "Seller",
                 saved -> Ui.selectByID(sellerBox, saved.getUserID(), User::getUserID)));
 
-        // ----- this seller's items -----
+        // this seller's items
         TableView<Item> itemTable = new TableView<>();
         Ui.addColumns(itemTable,
                 Ui.column("Item", Item::getTitle, 170),
@@ -46,7 +48,7 @@ public class SellerWindow {
         itemTable.setPlaceholder(new Label("Choose a seller to see their items."));
         VBox.setVgrow(itemTable, Priority.ALWAYS);
 
-        // ----- bids on the selected item (associated records) -----
+        // bids on the selected item (associated records)
         TableView<Bid> bidTable = Ui.bidTable();
         itemTable.getSelectionModel().selectedItemProperty().addListener((obs, old, item) -> {
             if (item == null) {
@@ -56,7 +58,7 @@ public class SellerWindow {
             }
         });
 
-        // ----- reloading from the database -----
+        // reloading from the database
         Runnable loadItems = () -> {
             User seller = sellerBox.getValue();
             Ui.reload(itemTable, seller == null ? new ArrayList<>() : DataStore.getItemsBySeller(seller),
@@ -69,10 +71,12 @@ public class SellerWindow {
             loadItems.run();
         };
         refresh.run();
+        // DataStore listener callbacks refresh JavaFX controls after database changes.
+        // Remove the listener when the Stage closes to avoid updating a hidden window.
         DataStore.addChangeListener(refresh);                               // live updates
         stage.setOnHidden(e -> DataStore.removeChangeListener(refresh));
 
-        // ----- buttons -----
+        // buttons
         Button newItemBtn = new Button("New Item...");
         newItemBtn.setOnAction(e -> {
             if (sellerBox.getValue() == null) {

@@ -23,7 +23,9 @@ public class ItemForm {
 
     public static void show(Item existing, User seller) {
         Stage stage = new Stage();
-        stage.initModality(Modality.APPLICATION_MODAL); // must finish this form before using other windows
+        // APPLICATION_MODAL is JavaFX's way of keeping this child window open
+        // until the user saves or cancels, before other windows can be used.
+        stage.initModality(Modality.APPLICATION_MODAL);
         stage.setTitle(existing == null ? "New Item" : "Edit Item");
 
         TextField titleField = new TextField();
@@ -52,7 +54,7 @@ public class ItemForm {
         cancelBtn.setOnAction(e -> stage.close());
 
         saveBtn.setOnAction(e -> {
-            // ----- check the input (replaces the console's validation loops) -----
+            // check the input (replaces the console's validation loops)
             String title = titleField.getText().trim();
             String desc = descArea.getText().trim();
             Category category = categoryBox.getValue();
@@ -95,6 +97,8 @@ public class ItemForm {
         });
 
         GridPane form = Ui.formGrid();
+        // GridPane.addRow places controls in a labeled form row; column 0 is
+        // labels and column 1 is the input created by Ui.formGrid().
         form.addRow(0, new Label("Item name:"), titleField);
         form.addRow(1, new Label("Description:"), descArea);
         form.addRow(2, new Label("Category:"), categoryBox);

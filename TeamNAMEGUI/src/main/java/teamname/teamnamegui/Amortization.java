@@ -17,8 +17,9 @@ public class Amortization {
         if (months <= 0) {
             return price;
         }
+
         if (monthlyRate == 0) {
-            return price / months;   // no interest: just split it evenly
+            return price / months;   // we're pretending interest isn't real
         }
         return price * monthlyRate / (1 - Math.pow(1 + monthlyRate, -months));
     }
@@ -42,7 +43,7 @@ public class Amortization {
             double interest = startingBalance * monthlyRate;
             double thisPayment = payment;
 
-            // last payment: just pay off what's left
+            // last payment justs pay off what's left
             if (thisPayment > startingBalance + interest || month == months) {
                 thisPayment = startingBalance + interest;
             }

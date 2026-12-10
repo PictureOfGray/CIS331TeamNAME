@@ -20,7 +20,7 @@ import javafx.stage.Stage;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/9/2026
- * @purpose Buyer window: click a category to see its open auctions, click an auction to see
+ * @purpose Buyer Window logic. click a category to see its open auctions, click an auction to see
  *          its bidders (by name), and place a bid. Also opens the buyer's payment plans.
  */
 public class BuyerWindow {
@@ -28,10 +28,12 @@ public class BuyerWindow {
     private static final Category ALL = new Category(0, "All categories", "");
 
     public static void show() {
+        // A Stage owns one window and Scene. Closing this Stage hides this window
+        // but does not automatically close any other application windows.
         Stage stage = new Stage();
         stage.setTitle("EZAuction - Buyer");
 
-        // ----- choose which buyer you are -----
+        // Box and buttons for choosing which buyer you are
         ComboBox<User> buyerBox = new ComboBox<>();
         buyerBox.setPromptText("Choose a buyer");
         buyerBox.setPrefWidth(200);
@@ -41,11 +43,11 @@ public class BuyerWindow {
         Button plansBtn = new Button("My Payment Plans...");
         plansBtn.setOnAction(e -> PaymentPlanWindow.show(buyerBox.getValue()));
 
-        // ----- categories on the left -----
+        // Item categories are displayed on the left
         ListView<Category> categoryList = new ListView<>();
         categoryList.setPrefWidth(160);
 
-        // ----- open auctions in the chosen category -----
+        // Displays all open auctions in the chosen category
         TableView<Item> itemTable = new TableView<>();
         Ui.addColumns(itemTable,
                 Ui.column("Item", Item::getTitle, 160),
@@ -62,6 +64,8 @@ public class BuyerWindow {
         descLabel.setWrapText(true);
         TableView<Bid> bidTable = Ui.bidTable();
 
+        // Selection and value properties are observable. Listeners react to
+        // changes immediately and update associated JavaFX controls.
         itemTable.getSelectionModel().selectedItemProperty().addListener((obs, old, item) -> {
             if (item == null) {
                 descLabel.setText("");
@@ -76,6 +80,7 @@ public class BuyerWindow {
                 DataStore.getOpenItems(categoryList.getSelectionModel().getSelectedItem()), Item::getItemID);
         categoryList.getSelectionModel().selectedItemProperty().addListener((obs, old, cat) -> loadItems.run());
 
+        // function for refreshing the display
         Runnable refresh = () -> {
             Ui.reloadCombo(buyerBox, DataStore.getUsersByRole("Buyer"), User::getUserID);
             Category selectedCat = categoryList.getSelectionModel().getSelectedItem();
@@ -98,16 +103,18 @@ public class BuyerWindow {
         DataStore.addChangeListener(refresh);
         stage.setOnHidden(e -> DataStore.removeChangeListener(refresh));
 
-        // ----- place a bid -----
+        // Logic to place a bid
         TextField bidField = new TextField();
         bidField.setPromptText("e.g. 25.00");
         bidField.setPrefWidth(100);
+
         Button bidBtn = new Button("Place Bid");
         bidBtn.setDefaultButton(true);
         bidBtn.setOnAction(e -> {
             User buyer = buyerBox.getValue();
             Item item = itemTable.getSelectionModel().getSelectedItem();
             Double amount = Ui.parseMoney(bidField.getText());
+            // error checking
             if (buyer == null) {
                 Ui.error("Choose which buyer you are at the top first.");
                 return;
@@ -120,6 +127,8 @@ public class BuyerWindow {
                 Ui.error("Your bid must be a number greater than 0.");
                 return;
             }
+
+            // places bid
             String problem = DataStore.placeBid(item, buyer, amount);
             if (problem != null) {
                 Ui.error(problem);
@@ -130,7 +139,7 @@ public class BuyerWindow {
             }
         });
 
-        // ----- layout -----
+        // layout for view
         HBox top = new HBox(10, new Label("Buyer:"), buyerBox, newBuyerBtn, plansBtn);
         top.setAlignment(Pos.CENTER_LEFT);
         top.setPadding(new Insets(0, 0, 10, 0));
@@ -144,6 +153,9 @@ public class BuyerWindow {
         VBox center = new VBox(8, new Label("Open auctions"), itemTable, descLabel,
                 new Label("Bids on the selected auction"), bidTable, bidBox);
 
+
+        // BorderPane has five regions: top, left, center, right, and bottom.
+        // HBox/VBox nodes placed inside those regions arrange child Nodes in rows/columns.
         BorderPane root = new BorderPane();
         root.setTop(top);
         root.setLeft(left);

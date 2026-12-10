@@ -33,7 +33,7 @@ public class PaymentPlanWindow {
         Stage stage = new Stage();
         stage.setTitle("EZAuction - Payment Plans");
 
-        // ----- buyer + the items they've won -----
+        // buyer + the items they've won
         ComboBox<User> buyerBox = new ComboBox<>();
         buyerBox.setPromptText("Choose a buyer");
         buyerBox.setPrefWidth(200);
@@ -41,7 +41,7 @@ public class PaymentPlanWindow {
         saleList.setPrefHeight(110);
         saleList.setPlaceholder(new Label("This buyer hasn't won any auctions yet."));
 
-        // ----- plan terms -----
+        // plan terms
         ComboBox<String> typeBox = new ComboBox<>();
         typeBox.getItems().setAll("Standard", "Accelerated");
         ComboBox<Integer> termBox = new ComboBox<>();
@@ -58,7 +58,8 @@ public class PaymentPlanWindow {
         summaryLabel.setMinHeight(Region.USE_PREF_SIZE);   // never cut the summary off
         summaryLabel.setStyle("-fx-font-weight: bold;");
 
-        // ----- amortization table -----
+        // TableView displays one model object per row. Ui.column() supplies each
+        // TableColumn's title, value extractor, and preferred width.
         TableView<AmortizationRow> table = new TableView<>();
         Ui.addColumns(table,
                 Ui.column("Month", r -> String.valueOf(r.getMonth()), 55),
@@ -71,7 +72,8 @@ public class PaymentPlanWindow {
         table.setPlaceholder(new Label("Choose a buyer and a won item to see the payment schedule."));
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        // Redraws the amortization table from whatever is in the form right now
+        // A Runnable is an event callback that performs work and can be invoked
+        // by multiple input controls. It redraws the table from the form values.
         Runnable recalculate = () -> {
             PaymentPlan plan = saleList.getSelectionModel().getSelectedItem();
             Double ratePercent = Ui.parseMoney(rateField.getText());
@@ -110,7 +112,8 @@ public class PaymentPlanWindow {
             summaryLabel.setText(summary);
         };
 
-        // Copies a plan's saved values into the form (only when a different sale is clicked)
+        // JavaFX properties notify listeners when a ListView selection changes.
+        // This listener copies a selected plan's saved values into the controls.
         final int[] shownSaleID = {-1};
         saleList.getSelectionModel().selectedItemProperty().addListener((obs, old, plan) -> {
             if (plan == null) {
@@ -170,7 +173,7 @@ public class PaymentPlanWindow {
         termBox.setOnAction(e -> recalculate.run());
         startPicker.setOnAction(e -> recalculate.run());
 
-        // ----- save -----
+        // save
         Button saveBtn = new Button("Save & Recalculate");
         saveBtn.setDefaultButton(true);
         saveBtn.setOnAction(e -> {
@@ -202,7 +205,7 @@ public class PaymentPlanWindow {
             Ui.info("Payment plan saved for " + plan.getBuyerName() + ".");
         });
 
-        // ----- layout -----
+        // layout
         HBox top = new HBox(10, new Label("Buyer:"), buyerBox);
         top.setAlignment(Pos.CENTER_LEFT);
 
@@ -222,6 +225,8 @@ public class PaymentPlanWindow {
                 summaryLabel, table);
         root.setPadding(new Insets(12));
 
+        // setScene installs the complete Node hierarchy in this window. show()
+        // makes the Stage visible; dimensions below apply only to this Scene.
         stage.setScene(new Scene(root, 760, 720));
         stage.show();
         if (preselectedBuyer != null && buyerBox.getValue() == null) {

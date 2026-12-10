@@ -21,6 +21,8 @@ public class LeadForm {
 
     public static void show(PotentialSeller existing, User referrer) {
         Stage stage = new Stage();
+        // A modal Stage prevents input to its other application windows while
+        // the create/edit form remains open.
         stage.initModality(Modality.APPLICATION_MODAL);
         stage.setTitle(existing == null ? "New Sales Lead" : "Edit Sales Lead");
 

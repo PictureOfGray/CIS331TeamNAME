@@ -22,6 +22,8 @@ import javafx.stage.Stage;
 public class LeadsWindow {
 
     public static void show() {
+        // Create a window (Stage), then build the controls and layout that make
+        // up its Scene.
         Stage stage = new Stage();
         stage.setTitle("EZAuction - Potential Seller Leads");
 
@@ -58,6 +60,8 @@ public class LeadsWindow {
             loadLeads.run();
         };
         refresh.run();
+        // Register a refresh callback for database changes and unregister it when
+        // the Stage closes; otherwise the callback could remain active indefinitely.
         DataStore.addChangeListener(refresh);
         stage.setOnHidden(e -> DataStore.removeChangeListener(refresh));
 

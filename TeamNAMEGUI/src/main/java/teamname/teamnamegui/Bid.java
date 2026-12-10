@@ -5,8 +5,8 @@ import java.time.LocalDateTime;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/9/2026
- * @purpose One bid (a row of the Bid table), plus the bidder's name and the
- *          item title from JOIN queries so we never have to show ID numbers.
+ * @purpose Class definition for one row of a Bid table (i.e. one bid), plus the bidder's name and the
+ *          item title from JOIN queries, which prevents showing ID numbers.
  */
 public class Bid {
 

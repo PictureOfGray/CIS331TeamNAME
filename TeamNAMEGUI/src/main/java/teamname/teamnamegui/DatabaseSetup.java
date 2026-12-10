@@ -6,18 +6,15 @@ import java.sql.Statement;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/9/2026
- * @purpose FOR TESTING: wipes the database and rebuilds every table with test data,
+ * @purpose TESTING ONLY: wipes the database and rebuilds every table with test data,
  *          so everyone on the team starts from the same data each time the app opens.
- *          (Moved here from App.java. Same tables and data as the SQL team's setup,
- *          plus the PotentialSeller table, one Admin user and one sample sales lead.)
- *          Turn it off in App.java (RESET_DATABASE_ON_START = false) before submission.
  */
 public class DatabaseSetup {
 
     public static void resetAndFill() throws SQLException {
         try (Statement stmt = Database.get().createStatement()) {
 
-            // ----- drop old tables (children first, because of the foreign keys) -----
+            // drop old tables (children first, because of the foreign keys)
             stmt.executeUpdate("DROP TABLE IF EXISTS Payment");
             stmt.executeUpdate("DROP TABLE IF EXISTS Payment_Plan");
             stmt.executeUpdate("DROP TABLE IF EXISTS Sale");
@@ -28,7 +25,7 @@ public class DatabaseSetup {
             stmt.executeUpdate("DROP TABLE IF EXISTS User_Account");
             stmt.executeUpdate("DROP TABLE IF EXISTS Role");
 
-            // ----- create tables -----
+            // create tables
             stmt.executeUpdate("CREATE TABLE Role ("
                     + "RoleID INT AUTO_INCREMENT PRIMARY KEY, "
                     + "RoleName VARCHAR(20) NOT NULL UNIQUE)");
@@ -112,7 +109,7 @@ public class DatabaseSetup {
                     + "Notes VARCHAR(255), "
                     + "ReferringUserID INT)");
 
-            // ----- test data -----
+            // test data
             stmt.executeUpdate("INSERT INTO Role (RoleID, RoleName) VALUES "
                     + "(1, 'Buyer'), (2, 'Seller'), (3, 'Admin')");
 
@@ -133,7 +130,7 @@ public class DatabaseSetup {
                     + "(ItemID, SellerID, CategoryID, Title, Description, StartingPrice, ItemStatus, CloseDate) VALUES "
                     + "(1, 1, 4, 'lorem', 'ipsum dolor sit amet', 21.99, 'OPEN', '2026-12-06'), "
                     + "(2, 1, 4, 'Sisyphus''s bolder', 'imagines him happy', 5.00, 'OPEN', '2006-04-05'), "
-                    + "(3, 1, 1, 'Where the Sidewalk Ends', 'by Shel Silverstein', 100.79, 'CLOSED', '2001-03-30'), "
+                    + "(1, 1, 1, 'Where the Sidewalk Ends', 'by Shel Silverstein', 100.79, 'CLOSED', '2001-03-30'), "
                     + "(4, 1, 2, 'Basketball', 'Orange and Round', 10.00, 'OPEN', '2026-11-30'), "
                     + "(5, 1, 3, 'Pen', 'Writing Utensil', 100.00, 'OPEN', '2026-12-01')");
 

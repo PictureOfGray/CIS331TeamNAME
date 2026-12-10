@@ -5,7 +5,7 @@ import java.time.LocalDate;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/9/2026
- * @purpose One month (one row) of an amortization table, shown in a TableView.
+ * @purpose Class definition for one row (i.e. one month) of an amortization table, shown in a TableView.
  */
 public class AmortizationRow {
 
