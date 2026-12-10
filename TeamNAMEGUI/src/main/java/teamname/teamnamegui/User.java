@@ -2,49 +2,69 @@ package teamname.teamnamegui;
 
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 11/8/2026
- * @purpose This is the Class Definition File for User
- * @disclaimer 
+ * @date 12/9/2026
+ * @purpose One row of the User_Account table (plus its role name from the Role table).
+ *          toString() returns the person's name, so drop-down lists show names, never IDs.
  */
 public class User {
-    
-    //fields
-    private int userID;
-    private String userName;
-    private PaymentPlan paymentPlan; // null until payment info is entered
 
-//Constructor
-    public User(int userID, String userName, PaymentPlan paymentPlan) {
-            this.userID = userID;
-            this.userName = userName;
-            this.paymentPlan = paymentPlan;
+    private int userID;        // 0 = new user, not saved yet (the database assigns the real ID)
+    private String roleName;   // "Buyer", "Seller" or "Admin"
+    private String username;
+    private String firstName;
+    private String lastName;
+    private String email;
+    private String phone;
+
+    public User(int userID, String roleName, String username, String firstName,
+                String lastName, String email, String phone) {
+        this.userID = userID;
+        this.roleName = roleName;
+        this.username = username;
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.email = email;
+        this.phone = phone;
     }
 
-// Getters
     public int getUserID() {
         return userID;
     }
 
-    public String getUserName() {
-        return userName;
+    public String getRoleName() {
+        return roleName;
     }
 
-    public PaymentPlan getPaymentPlan() {
-        return paymentPlan;
+    public String getUsername() {
+        return username;
     }
 
-    public boolean hasPaymentPlan() {
-        return paymentPlan != null;
+    public String getFirstName() {
+        return firstName;
     }
 
-    // setters
-    public void setUserName(String userName) {
-        this.userName = userName;
+    public String getLastName() {
+        return lastName;
     }
 
-    public void setPaymentPlan(PaymentPlan paymentPlan) {
-        this.paymentPlan = paymentPlan;
+    public String getEmail() {
+        return email;
     }
 
+    public String getPhone() {
+        return phone == null ? "" : phone;
+    }
+
+    public String getFullName() {
+        return firstName + " " + lastName;
+    }
+
+    public void setUserID(int userID) {
+        this.userID = userID;
+    }
+
+    @Override
+    public String toString() {
+        return getFullName();
+    }
 }
-

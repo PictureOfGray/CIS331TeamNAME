@@ -1,27 +1,59 @@
 package teamname.teamnamegui;
 
+import java.time.LocalDateTime;
+
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 11/8/2026
- * @purpose One bid placed by one user on one auction. (Needed so we can show every bidder, not just the highest one.)
- * @disclaimer 
+ * @date 12/9/2026
+ * @purpose One bid (a row of the Bid table), plus the bidder's name and the
+ *          item title from JOIN queries so we never have to show ID numbers.
  */
 public class Bid {
 
     private int bidID;
-    private int auctionID;
-    private int userID;
+    private int itemID;
+    private int buyerID;
     private double amount;
+    private LocalDateTime bidTime;
+    private String buyerName;   // from JOIN with User_Account
+    private String itemTitle;   // from JOIN with Item
 
-    public Bid(int bidID, int auctionID, int userID, double amount) {
+    public Bid(int bidID, int itemID, int buyerID, double amount, LocalDateTime bidTime,
+               String buyerName, String itemTitle) {
         this.bidID = bidID;
-        this.auctionID = auctionID;
-        this.userID = userID;
+        this.itemID = itemID;
+        this.buyerID = buyerID;
         this.amount = amount;
+        this.bidTime = bidTime;
+        this.buyerName = buyerName;
+        this.itemTitle = itemTitle;
     }
 
-    public int getBidID() { return bidID; }
-    public int getAuctionID() { return auctionID; }
-    public int getUserID() { return userID; }
-    public double getAmount() { return amount; }
+    public int getBidID() {
+        return bidID;
+    }
+
+    public int getItemID() {
+        return itemID;
+    }
+
+    public int getBuyerID() {
+        return buyerID;
+    }
+
+    public double getAmount() {
+        return amount;
+    }
+
+    public LocalDateTime getBidTime() {
+        return bidTime;
+    }
+
+    public String getBuyerName() {
+        return buyerName;
+    }
+
+    public String getItemTitle() {
+        return itemTitle;
+    }
 }
