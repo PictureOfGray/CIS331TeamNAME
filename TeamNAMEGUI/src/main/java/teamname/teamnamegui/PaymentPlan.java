@@ -1,46 +1,33 @@
 package teamname.teamnamegui;
 
-import java.time.LocalDate;
-
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
- * @purpose A payment plan for one won item (one Sale). Matches the Payment_Plan table.
- *          A sale that has no plan saved yet still gets one of these, with planID = 0,
- *          so the Payment Plan window can show it and let the user create the plan.
+ * @date 12/10/2026
+ * @purpose The payment plan for one item a buyer won (one Sale). Matches the Payment_Plan table.
+ *          If the buyer won the item but no plan is saved yet, planID is 0 and the
+ *          other values are defaults the user can change.
  */
 public class PaymentPlan {
 
     private int planID;            // 0 = no plan saved yet for this sale
     private int saleID;
-    private String itemTitle;      // from JOINs: Sale -> Bid -> Item
-    private String buyerName;      // from JOINs: Sale -> Bid -> User_Account
-    private double price;          // the winning bid = amount being financed
+    private String itemTitle;      // from the JOINs: Sale -> Bid -> Item
+    private double price;          // the winning bid = the amount being financed
     private String planType;       // "Standard" or "Accelerated"
     private int termMonths;        // 12, 24 or 36
-    private double monthlyRate;    // as a decimal, e.g. 0.005 = 0.5% per month
-    private LocalDate startDate;
+    private double monthlyRate;    // as a decimal, e.g. 0.005 means 0.5% per month
+    private String startDate;      // "YYYY-MM-DD"
 
-    public PaymentPlan(int planID, int saleID, String itemTitle, String buyerName, double price,
-                       String planType, int termMonths, double monthlyRate, LocalDate startDate) {
+    public PaymentPlan(int planID, int saleID, String itemTitle, double price, String planType,
+                       int termMonths, double monthlyRate, String startDate) {
         this.planID = planID;
         this.saleID = saleID;
         this.itemTitle = itemTitle;
-        this.buyerName = buyerName;
         this.price = price;
         this.planType = planType;
         this.termMonths = termMonths;
         this.monthlyRate = monthlyRate;
         this.startDate = startDate;
-    }
-
-    public boolean hasSavedPlan() {
-        return planID != 0;
-    }
-
-    // Smallest monthly payment that pays it off in exactly termMonths months
-    public double getMinimumPayment() {
-        return Amortization.minimumPayment(price, monthlyRate, termMonths);
     }
 
     public int getPlanID() {
@@ -53,10 +40,6 @@ public class PaymentPlan {
 
     public String getItemTitle() {
         return itemTitle;
-    }
-
-    public String getBuyerName() {
-        return buyerName;
     }
 
     public double getPrice() {
@@ -75,12 +58,8 @@ public class PaymentPlan {
         return monthlyRate;
     }
 
-    public LocalDate getStartDate() {
+    public String getStartDate() {
         return startDate;
-    }
-
-    public void setPlanID(int planID) {
-        this.planID = planID;
     }
 
     public void setPlanType(String planType) {
@@ -95,12 +74,17 @@ public class PaymentPlan {
         this.monthlyRate = monthlyRate;
     }
 
-    public void setStartDate(LocalDate startDate) {
+    public void setStartDate(String startDate) {
         this.startDate = startDate;
     }
 
+    // One line in the "items this buyer won" list
     @Override
     public String toString() {
-        return itemTitle + "  -  " + Ui.money(price) + (hasSavedPlan() ? "" : "  (no plan yet)");
+        String text = itemTitle + "  -  " + Ui.money(price);
+        if (planID == 0) {
+            text = text + "  (no plan saved yet)";
+        }
+        return text;
     }
 }

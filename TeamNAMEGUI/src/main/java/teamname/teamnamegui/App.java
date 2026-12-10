@@ -1,88 +1,70 @@
 package teamname.teamnamegui;
 
 import javafx.application.Application;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.layout.StackPane;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
 import javafx.stage.Stage;
-import java.sql.*;
-import java.util.*;
-
 
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/11/2026
- * @purpose Main driver for GUI-based application.
+ * @date 12/10/2026
+ * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, asked for it to be simplified to our class level (Dr. E's runDBQuery, Ch. 11 JavaFX), tested it, and adapted it.
+ * @purpose Main driver for the GUI-based application: the EZAuction start screen
+ *          (replaces Part 3's console login menu). Each button opens that role's window,
+ *          and several windows can be open at the same time.
  */
 public class App extends Application {
-    static ResultSet rs;
-    static Statement stmt;
-    static Connection conn;
-    Scanner keyboardIn = new Scanner(System.in);
 
-    /*
-     * JavaFX calls start after it initializes
-     * A Stage is a window; a Scene contains the Scene Graph (the controls and
-     * layouts shown inside that window).
-     */
+    // TESTING SWITCH: true = wipe the database and refill it with test data every time the app starts.
+    // Set this to false before submission (Dr. E builds the database with our .sql files instead).
+    private static final boolean RESET_DATABASE_ON_START = true;
+
+    private Label lblTitle = new Label("EZAuction");
+    private Label lblStatus = new Label();
+    private Button btnSeller = new Button("Seller");
+    private Button btnBuyer = new Button("Buyer");
+    private Button btnAdmin = new Button("Admin");
+    private Button btnLeads = new Button("Refer a Potential Seller");
+
     @Override
-    public void start(Stage stage) throws SQLException {
-        // Do we need this or can we ditch SystemInfo.java? - DC
-        // Is there a reason we're not using the "make a string and pass it into runDBQuery" workflow that we covered in class? - DC
-        var javaVersion = SystemInfo.javaVersion();
-        var javafxVersion = SystemInfo.javafxVersion();
+    public void start(Stage stage) {
+        lblTitle.setStyle("-fx-font-size: 28px; -fx-font-weight: bold;");
+        btnSeller.setPrefWidth(230);
+        btnBuyer.setPrefWidth(230);
+        btnAdmin.setPrefWidth(230);
+        btnLeads.setPrefWidth(230);
 
-        var label = new Label("Hello, JavaFX " + javafxVersion + ", running on Java " + javaVersion + ".");
-        var scene = new Scene(new StackPane(label), 640, 480);
-        stage.setScene(scene);
+        VBox pane = new VBox(12, lblTitle, new Label("Who are you?"),
+                btnSeller, btnBuyer, btnAdmin, btnLeads, lblStatus);
+        pane.setAlignment(Pos.CENTER);
+        pane.setPadding(new Insets(30));
+
+        // Each button opens a new window (a new Stage)
+        btnSeller.setOnAction(e -> new SellerWindow().show());
+        btnBuyer.setOnAction(e -> new BuyerWindow().show());
+        btnAdmin.setOnAction(e -> new AdminWindow().show());
+        btnLeads.setOnAction(e -> new LeadsWindow().show());
+
+        stage.setTitle("EZAuction");
+        stage.setScene(new Scene(pane, 400, 400));
         stage.show();
-        
-        
-        // comment this out once we don't need it (i.e. before submission)
-        DatabaseSetup.resetAndFill();
-        
+
+        // Check the database connection right away so problems are obvious
+        boolean connected = DataStore.runDBQuery("SELECT 1", 's');
+        if (connected) {
+            if (RESET_DATABASE_ON_START) {
+                DatabaseSetup.resetAndFill();
+            }
+            lblStatus.setText("Connected to the database.");
+        } else {
+            lblStatus.setText("NOT connected to the database. Is MySQL running?");
+        }
     }
 
     public static void main(String[] args) {
         launch();
     }
-   
-    // Copy and paste this method into ALL your project code freely!
-    public static void runDBQuery(String query, char queryType)
-    {
-        /*
-        queryType Legend:
-        's' - SELECT Query
-        'o' - INSERT, UPDATE, DELETE Query
-        */
-        
-        String url      = "jdbc:mysql://localhost:3306/javauser?useSSL=false&serverTimezone=UTC";
-        String username = "javauser";
-        String password = "javapass";
-        
-        try 
-        {
-            
-            conn = DriverManager.getConnection(url, username, password);
-
-            if (queryType == 's') // If it is a SELECT query
-            {
-                stmt = conn.createStatement();
-                rs = stmt.executeQuery(query); // Fill the Class level ResultSet
-            }
-            else  // else it is an INSERT, UPDATE, or DELETE query.
-            {
-                stmt = conn.createStatement();
-                stmt.executeUpdate(query);
-                // No results to read!
-            }
-        
-        }
-        catch (Exception ex)
-        {
-            System.out.println(ex.toString());
-        }
-        
-    }
-
 }

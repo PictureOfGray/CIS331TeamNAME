@@ -1,35 +1,32 @@
 package teamname.teamnamegui;
 
-import java.time.LocalDate;
-
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
- * @purpose One item up for auction (a row of the Item table).
- *          It also holds a few values the JOIN queries look up for display:
- *          the seller's name, the category name, the highest bid and who placed it.
+ * @date 12/10/2026
+ * @purpose One item up for auction (one row of the Item table).
+ *          It also holds a few values our JOIN query looks up for display:
+ *          the seller's name, the category name, the highest bid and how many bids there are.
  */
 public class Item {
 
-    // columns of the Item table
-    private int itemID;            // 0 = new item, not saved yet
+    // ----- columns of the Item table -----
+    private int itemID;            // 0 = new item, not saved yet (the database picks the real ID)
     private int sellerID;
     private int categoryID;
     private String title;
     private String description;
     private double startingPrice;
-    private LocalDate closeDate;
+    private String closeDate;      // "YYYY-MM-DD"
     private String status;         // "OPEN" or "CLOSED"
 
-    // display values filled in by JOIN queries
+    // ----- extra values filled in by the JOIN query -----
     private String sellerName = "";
     private String categoryName = "";
-    private double highBid;
-    private int bidCount;
-    private String highBidderName = "";
+    private double highBid = 0;
+    private int bidCount = 0;
 
     public Item(int itemID, int sellerID, int categoryID, String title, String description,
-                double startingPrice, LocalDate closeDate, String status) {
+                double startingPrice, String closeDate, String status) {
         this.itemID = itemID;
         this.sellerID = sellerID;
         this.categoryID = categoryID;
@@ -40,23 +37,24 @@ public class Item {
         this.status = status;
     }
 
-    // Used by DataStore after the JOIN query to store the looked-up values
-    public void setDisplayInfo(String sellerName, String categoryName, double highBid,
-                               int bidCount, String highBidderName) {
-        this.sellerName = sellerName == null ? "" : sellerName;
-        this.categoryName = categoryName == null ? "" : categoryName;
+    // DataStore calls this after the JOIN query to store the looked-up values
+    public void setDisplayInfo(String sellerName, String categoryName, double highBid, int bidCount) {
+        this.sellerName = sellerName;
+        this.categoryName = categoryName;
         this.highBid = highBid;
         this.bidCount = bidCount;
-        this.highBidderName = highBidderName == null ? "" : highBidderName;
     }
 
     // The price right now: the highest bid, or the starting price if nobody has bid yet
     public double getCurrentPrice() {
-        return bidCount > 0 ? highBid : startingPrice;
+        if (bidCount > 0) {
+            return highBid;
+        }
+        return startingPrice;
     }
 
     public boolean isOpen() {
-        return "OPEN".equalsIgnoreCase(status);
+        return status.equalsIgnoreCase("OPEN");
     }
 
     public int getItemID() {
@@ -76,14 +74,14 @@ public class Item {
     }
 
     public String getDescription() {
-        return description == null ? "" : description;
+        return description;
     }
 
     public double getStartingPrice() {
         return startingPrice;
     }
 
-    public LocalDate getCloseDate() {
+    public String getCloseDate() {
         return closeDate;
     }
 
@@ -103,16 +101,16 @@ public class Item {
         return bidCount;
     }
 
-    public String getHighBidderName() {
-        return bidCount > 0 ? highBidderName : "(no bids)";
+    // Column titles that line up with toString() below
+    public static String header() {
+        return String.format("%-26s %-8s %10s %5s   %-10s  %s", "Item", "Category", "Price", "Bids", "Closes", "Status");
     }
 
-    public void setItemID(int itemID) {
-        this.itemID = itemID;
-    }
-
+    // One line in a ListView. String.format pads each value so the columns line up
+    // (same idea as Dr. E's displayInventory() in InventoryFX).
     @Override
     public String toString() {
-        return title;
+        return String.format("%-26s %-8s %10s %5d   %-10s  %s",
+                title, categoryName, Ui.money(getCurrentPrice()), bidCount, closeDate, status);
     }
 }

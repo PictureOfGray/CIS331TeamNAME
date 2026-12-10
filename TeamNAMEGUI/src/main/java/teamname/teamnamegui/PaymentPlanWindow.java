@@ -1,236 +1,190 @@
 package teamname.teamnamegui;
 
 import java.time.LocalDate;
-import java.util.List;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
-import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
-import javafx.scene.control.TableView;
-import javafx.scene.control.TextField;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
 import javafx.stage.Stage;
 
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
- * @purpose Payment plans and the amortization table (Part 1 + Part 3).
- *          Choose a buyer, click an item they won, and the saved plan is recalled automatically.
- *          Change the terms and click "Save & Recalculate" to store the new plan and redraw the table.
- *          "Extra monthly payment" is a what-if: it changes the table but isn't stored.
+ * @date 12/10/2026
+ * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
+ * @purpose Payment plans + amortization table (Part 1 and Part 3).
+ *          Choose a buyer, click an item they won, and the saved plan is recalled from the database.
+ *          Change the terms and click "Save & Show Table" to save the plan and redisplay the table.
+ *          "Extra monthly payment" is a what-if: it changes the table but isn't saved
+ *          (the Payment_Plan table has no column for it).
  */
 public class PaymentPlanWindow {
 
-    public static void show(User preselectedBuyer) {
-        Stage stage = new Stage();
-        stage.setTitle("EZAuction - Payment Plans");
+    private User preselectedBuyer;   // buyer to show first (can be null)
 
-        // buyer + the items they've won
-        ComboBox<User> buyerBox = new ComboBox<>();
-        buyerBox.setPromptText("Choose a buyer");
-        buyerBox.setPrefWidth(200);
-        ListView<PaymentPlan> saleList = new ListView<>();
-        saleList.setPrefHeight(110);
-        saleList.setPlaceholder(new Label("This buyer hasn't won any auctions yet."));
+    private Stage stage = new Stage();
+    private ComboBox<User> cmboBuyer = new ComboBox<>();
+    private ListView<PaymentPlan> lstSales = new ListView<>();
+    private ComboBox<String> cmboType = new ComboBox<>();
+    private ComboBox<Integer> cmboTerm = new ComboBox<>();
+    private TextField txtRate = new TextField();
+    private DatePicker dateStart = new DatePicker();
+    private TextField txtExtra = new TextField("0.00");
+    private Button btnShow = new Button("Show Table");
+    private Button btnSave = new Button("Save & Show Table");
+    private TextArea txtaTable = new TextArea();
 
-        // plan terms
-        ComboBox<String> typeBox = new ComboBox<>();
-        typeBox.getItems().setAll("Standard", "Accelerated");
-        ComboBox<Integer> termBox = new ComboBox<>();
-        termBox.getItems().setAll(12, 24, 36);
-        TextField rateField = new TextField();
-        rateField.setPrefWidth(70);
-        Label yearlyLabel = new Label();
-        DatePicker startPicker = new DatePicker();
-        TextField extraField = new TextField("0.00");
-        extraField.setPrefWidth(70);
-        Label amountLabel = new Label();
-        Label summaryLabel = new Label();
-        summaryLabel.setWrapText(true);
-        summaryLabel.setMinHeight(Region.USE_PREF_SIZE);   // never cut the summary off
-        summaryLabel.setStyle("-fx-font-weight: bold;");
+    public PaymentPlanWindow(User preselectedBuyer) {
+        this.preselectedBuyer = preselectedBuyer;
+    }
 
-        // TableView displays one model object per row. Ui.column() supplies each
-        // TableColumn's title, value extractor, and preferred width.
-        TableView<AmortizationRow> table = new TableView<>();
-        Ui.addColumns(table,
-                Ui.column("Month", r -> String.valueOf(r.getMonth()), 55),
-                Ui.column("Due Date", r -> r.getDueDate().format(Ui.DATE), 90),
-                Ui.column("Starting Balance", r -> Ui.money(r.getStartingBalance()), 130),
-                Ui.column("Interest", r -> Ui.money(r.getInterest()), 85),
-                Ui.column("Principal", r -> Ui.money(r.getPrincipal()), 85),
-                Ui.column("Payment", r -> Ui.money(r.getPayment()), 85),
-                Ui.column("Remaining Balance", r -> Ui.money(r.getRemainingBalance()), 160));
-        table.setPlaceholder(new Label("Choose a buyer and a won item to see the payment schedule."));
-        VBox.setVgrow(table, Priority.ALWAYS);
+    public void show() {
+        cmboBuyer.setPromptText("Choose a buyer");
+        cmboBuyer.setPrefWidth(200);
+        cmboBuyer.getItems().addAll(DataStore.getUsersByRole("Buyer"));
+        lstSales.setPrefHeight(100);
+        cmboType.getItems().addAll("Standard", "Accelerated");
+        cmboTerm.getItems().addAll(12, 24, 36);
+        txtRate.setPrefWidth(70);
+        txtExtra.setPrefWidth(70);
+        txtaTable.setEditable(false);
+        Ui.useMonospace(txtaTable);
 
-        // A Runnable is an event callback that performs work and can be invoked
-        // by multiple input controls. It redraws the table from the form values.
-        Runnable recalculate = () -> {
-            PaymentPlan plan = saleList.getSelectionModel().getSelectedItem();
-            Double ratePercent = Ui.parseMoney(rateField.getText());
-            Double extra = Ui.parseMoney(extraField.getText());
-            if (plan == null || ratePercent == null || extra == null || termBox.getValue() == null
-                    || startPicker.getValue() == null) {
-                table.getItems().clear();
-                summaryLabel.setText("");
-                return;
-            }
-            double monthlyRate = ratePercent / 100;
-            int months = termBox.getValue();
-            yearlyLabel.setText(String.format("(about %.2f%% per year)", ratePercent * 12));
-            List<AmortizationRow> rows = Amortization.buildSchedule(plan.getPrice(), monthlyRate, months,
-                    extra, startPicker.getValue());
-            table.getItems().setAll(rows);
-
-            double minimum = Amortization.minimumPayment(plan.getPrice(), monthlyRate, months);
-            double totalPaid = 0;
-            double totalInterest = 0;
-            for (AmortizationRow r : rows) {
-                totalPaid += r.getPayment();
-                totalInterest += r.getInterest();
-            }
-            String summary = "Minimum payment: " + Ui.money(minimum) + " per month.   "
-                    + "You pay: " + Ui.money(minimum + extra) + " per month.\n"
-                    + "Paid off in " + rows.size() + " months.   "
-                    + "Total paid: " + Ui.money(totalPaid) + " (interest " + Ui.money(totalInterest) + ").";
-            if (extra > 0) {
-                summary += "\nPaying " + Ui.money(extra) + " extra saves " + (months - rows.size())
-                        + " month(s) and about " + Ui.money(minimum * months - totalPaid) + ".";
-            }
-            if (!plan.hasSavedPlan()) {
-                summary += "\nThis plan is NOT saved yet. Click \"Save & Recalculate\" to save it.";
-            }
-            summaryLabel.setText(summary);
-        };
-
-        // JavaFX properties notify listeners when a ListView selection changes.
-        // This listener copies a selected plan's saved values into the controls.
-        final int[] shownSaleID = {-1};
-        saleList.getSelectionModel().selectedItemProperty().addListener((obs, old, plan) -> {
-            if (plan == null) {
-                shownSaleID[0] = -1;
-                amountLabel.setText("");
-                recalculate.run();
-                return;
-            }
-            if (plan.getSaleID() != shownSaleID[0]) {
-                shownSaleID[0] = plan.getSaleID();
-                amountLabel.setText(plan.getItemTitle() + ", won for " + Ui.money(plan.getPrice()));
-                typeBox.setValue(plan.getPlanType());
-                termBox.setValue(plan.getTermMonths());
-                rateField.setText(String.format("%.2f", plan.getMonthlyRate() * 100));
-                startPicker.setValue(plan.getStartDate());
-            }
-            recalculate.run();
-        });
-
-        Runnable loadSales = () -> {
-            User buyer = buyerBox.getValue();
-            if (buyer == null) {
-                saleList.getItems().clear();
-                return;
-            }
-            PaymentPlan selected = saleList.getSelectionModel().getSelectedItem();
-            List<PaymentPlan> plans = DataStore.getPlansForBuyer(buyer);
-            saleList.getItems().setAll(plans);
-            PaymentPlan toSelect = plans.isEmpty() ? null : plans.get(0);
-            if (selected != null) {
-                for (PaymentPlan p : plans) {
-                    if (p.getSaleID() == selected.getSaleID()) {
-                        toSelect = p;
-                    }
-                }
-            }
-            if (toSelect != null) {
-                saleList.getSelectionModel().select(toSelect);
-            }
-        };
-        buyerBox.valueProperty().addListener((obs, old, buyer) -> loadSales.run());
-
-        Runnable refresh = () -> {
-            Ui.reloadCombo(buyerBox, DataStore.getUsersWithWins(), User::getUserID);
-            loadSales.run();
-        };
-        refresh.run();
-        if (preselectedBuyer != null) {
-            Ui.selectByID(buyerBox, preselectedBuyer.getUserID(), User::getUserID);
-        }
-        DataStore.addChangeListener(refresh);
-        stage.setOnHidden(e -> DataStore.removeChangeListener(refresh));
-
-        // Typing a new extra payment / rate updates the table right away (what-if)
-        extraField.setOnAction(e -> recalculate.run());
-        rateField.setOnAction(e -> recalculate.run());
-        termBox.setOnAction(e -> recalculate.run());
-        startPicker.setOnAction(e -> recalculate.run());
-
-        // save
-        Button saveBtn = new Button("Save & Recalculate");
-        saveBtn.setDefaultButton(true);
-        saveBtn.setOnAction(e -> {
-            PaymentPlan plan = saleList.getSelectionModel().getSelectedItem();
-            Double ratePercent = Ui.parseMoney(rateField.getText());
-            Double extra = Ui.parseMoney(extraField.getText());
-            if (plan == null) {
-                Ui.error("Choose a buyer and click the item the plan is for.");
-                return;
-            }
-            if (ratePercent == null || ratePercent < 0 || ratePercent > 5) {
-                Ui.error("Monthly interest must be a number from 0 to 5 (percent per month).");
-                return;
-            }
-            if (extra == null || extra < 0) {
-                Ui.error("Extra monthly payment must be 0 or more.");
-                return;
-            }
-            if (typeBox.getValue() == null || termBox.getValue() == null || startPicker.getValue() == null) {
-                Ui.error("Please fill in the plan type, length and start date.");
-                return;
-            }
-            plan.setPlanType(typeBox.getValue());
-            plan.setTermMonths(termBox.getValue());
-            plan.setMonthlyRate(ratePercent / 100);
-            plan.setStartDate(startPicker.getValue());
-            DataStore.savePlan(plan);   // the window refreshes itself after saving
-            recalculate.run();
-            Ui.info("Payment plan saved for " + plan.getBuyerName() + ".");
-        });
-
-        // layout
-        HBox top = new HBox(10, new Label("Buyer:"), buyerBox);
+        HBox top = new HBox(10, new Label("Buyer:"), cmboBuyer);
         top.setAlignment(Pos.CENTER_LEFT);
 
-        GridPane form = Ui.formGrid();
+        GridPane form = new GridPane();
+        form.setHgap(10);
         form.setVgap(8);
-        form.setPadding(Insets.EMPTY);
-        form.addRow(0, new Label("Financing:"), amountLabel);
-        form.addRow(1, new Label("Plan type:"), typeBox);
-        form.addRow(2, new Label("Length (months):"), termBox);
-        form.addRow(3, new Label("Interest (% per month):"), new HBox(8, rateField, yearlyLabel));
-        form.addRow(4, new Label("Start date:"), startPicker);
-        form.addRow(5, new Label("Extra monthly payment ($):"),
-                new HBox(8, extraField, new Label("(what-if, press Enter to update)")));
-        form.add(saveBtn, 1, 6);
+        form.add(new Label("Plan type:"), 0, 0);
+        form.add(cmboType, 1, 0);
+        form.add(new Label("Length (months):"), 0, 1);
+        form.add(cmboTerm, 1, 1);
+        form.add(new Label("Interest (% per month):"), 0, 2);
+        form.add(new HBox(8, txtRate, new Label("e.g. 0.5 = 0.5% per month = about 6% per year")), 1, 2);
+        form.add(new Label("Start date:"), 0, 3);
+        form.add(dateStart, 1, 3);
+        form.add(new Label("Extra monthly payment ($):"), 0, 4);
+        form.add(new HBox(8, txtExtra, new Label("(what-if, not saved)")), 1, 4);
+        form.add(new HBox(10, btnSave, btnShow), 1, 5);
 
-        VBox root = new VBox(10, top, new Label("Items this buyer won"), saleList, form,
-                summaryLabel, table);
-        root.setPadding(new Insets(12));
+        VBox pane = new VBox(10, top, new Label("Items this buyer won (click one)"), lstSales, form, txtaTable);
+        VBox.setVgrow(txtaTable, Priority.ALWAYS);
+        pane.setPadding(new Insets(12));
 
-        // setScene installs the complete Node hierarchy in this window. show()
-        // makes the Stage visible; dimensions below apply only to this Scene.
-        stage.setScene(new Scene(root, 760, 720));
+        // ----- event handling -----
+        cmboBuyer.setOnAction(e -> loadSales());
+        lstSales.setOnMouseClicked(e -> fillForm());
+        btnShow.setOnAction(e -> showTable());
+        btnSave.setOnAction(e -> save());
+
+        // Select the buyer we were opened for (e.g. the winner of an auction)
+        if (preselectedBuyer != null) {
+            for (User user : cmboBuyer.getItems()) {
+                if (user.getUserID() == preselectedBuyer.getUserID()) {
+                    cmboBuyer.setValue(user);
+                }
+            }
+        }
+        loadSales();
+
+        stage.setTitle("EZAuction - Payment Plans");
+        stage.setScene(new Scene(pane, 820, 720));
         stage.show();
-        if (preselectedBuyer != null && buyerBox.getValue() == null) {
-            Ui.info(preselectedBuyer.getFullName() + " hasn't won any auctions yet, so there's nothing to finance.");
+    }
+
+    // Lists the items the chosen buyer won, keeping the same one selected
+    private void loadSales() {
+        int selectedSaleID = 0;
+        if (lstSales.getSelectionModel().getSelectedItem() != null) {
+            selectedSaleID = lstSales.getSelectionModel().getSelectedItem().getSaleID();
+        }
+        lstSales.getItems().clear();
+        txtaTable.clear();
+        User buyer = cmboBuyer.getValue();
+        if (buyer == null) {
+            return;
+        }
+        lstSales.getItems().addAll(DataStore.getPlansForBuyer(buyer));
+        if (lstSales.getItems().isEmpty()) {
+            txtaTable.setText(buyer.getFullName() + " hasn't won any auctions yet, so there is nothing to finance.");
+            return;
+        }
+        lstSales.getSelectionModel().select(0);   // first one, unless we find the one that was selected
+        for (PaymentPlan plan : lstSales.getItems()) {
+            if (plan.getSaleID() == selectedSaleID) {
+                lstSales.getSelectionModel().select(plan);
+            }
+        }
+        fillForm();
+    }
+
+    // Copies the selected plan's saved values into the form, then shows the table
+    private void fillForm() {
+        PaymentPlan plan = lstSales.getSelectionModel().getSelectedItem();
+        if (plan == null) {
+            return;
+        }
+        cmboType.setValue(plan.getPlanType());
+        cmboTerm.setValue(plan.getTermMonths());
+        txtRate.setText(String.format("%.2f", plan.getMonthlyRate() * 100));
+        dateStart.setValue(LocalDate.parse(plan.getStartDate()));
+        showTable();
+    }
+
+    // Checks the form. Returns true if everything is filled in correctly.
+    private boolean formIsValid() {
+        if (lstSales.getSelectionModel().getSelectedItem() == null) {
+            Ui.error("Choose a buyer and click the item the plan is for.");
+            return false;
+        }
+        double ratePercent = Ui.parseMoney(txtRate.getText());
+        if (ratePercent < 0 || ratePercent > 5) {
+            Ui.error("Interest must be a number from 0 to 5 (percent per month).");
+            return false;
+        }
+        if (Ui.parseMoney(txtExtra.getText()) < 0) {
+            Ui.error("Extra monthly payment must be 0 or more.");
+            return false;
+        }
+        if (cmboType.getValue() == null || cmboTerm.getValue() == null || dateStart.getValue() == null) {
+            Ui.error("Please fill in the plan type, length and start date.");
+            return false;
+        }
+        return true;
+    }
+
+    // Builds the amortization table from what is in the form right now
+    private void showTable() {
+        if (!formIsValid()) {
+            return;
+        }
+        PaymentPlan plan = lstSales.getSelectionModel().getSelectedItem();
+        double monthlyRate = Ui.parseMoney(txtRate.getText()) / 100;   // 0.5 (%) -> 0.005
+        double extra = Ui.parseMoney(txtExtra.getText());
+
+        String table = Amortization.buildTable(plan.getPrice(), monthlyRate, cmboTerm.getValue(),
+                extra, dateStart.getValue().toString());
+        if (plan.getPlanID() == 0) {
+            table = "** This plan is NOT saved yet. Click \"Save & Show Table\" to save it. **\n\n" + table;
+        }
+        txtaTable.setText(table);
+    }
+
+    // Saves the plan to the database (new plan or update), then redisplays the table
+    private void save() {
+        if (!formIsValid()) {
+            return;
+        }
+        PaymentPlan plan = lstSales.getSelectionModel().getSelectedItem();
+        plan.setPlanType(cmboType.getValue());
+        plan.setTermMonths(cmboTerm.getValue());
+        plan.setMonthlyRate(Ui.parseMoney(txtRate.getText()) / 100);
+        plan.setStartDate(dateStart.getValue().toString());
+
+        if (DataStore.savePlan(plan)) {
+            Ui.info("Payment plan saved for " + cmboBuyer.getValue().getFullName() + ".");
+            loadSales();   // reload from the database so the list shows it is saved
         }
     }
 }

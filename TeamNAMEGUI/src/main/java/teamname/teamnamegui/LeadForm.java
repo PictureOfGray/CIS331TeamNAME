@@ -1,93 +1,121 @@
 package teamname.teamnamegui;
 
+import javafx.geometry.Insets;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.TextArea;
-import javafx.scene.control.TextField;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
+ * @date 12/10/2026
+ * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
  * @purpose ONE form for creating and editing sales leads (potential sellers).
- *          existing = null creates a new lead; referrer is pre-selected as the referring user.
+ *          new LeadForm(null, referrer) -> empty form with the referring user already chosen.
+ *          new LeadForm(lead, null)     -> form filled in, Save updates that lead.
  */
 public class LeadForm {
 
-    public static void show(PotentialSeller existing, User referrer) {
-        Stage stage = new Stage();
-        // A modal Stage prevents input to its other application windows while
-        // the create/edit form remains open.
-        stage.initModality(Modality.APPLICATION_MODAL);
-        stage.setTitle(existing == null ? "New Sales Lead" : "Edit Sales Lead");
+    private PotentialSeller existing;   // null when creating a new lead
+    private User referrer;              // pre-selected "referred by" user (can be null)
 
-        ComboBox<User> referrerBox = new ComboBox<>();
-        referrerBox.getItems().setAll(DataStore.getUsers());
-        referrerBox.setPromptText("Who referred them?");
-        TextField nameField = new TextField();
-        TextField phoneField = new TextField();
-        TextField emailField = new TextField();
-        TextArea notesArea = new TextArea();
-        notesArea.setPrefRowCount(4);
-        notesArea.setWrapText(true);
-        notesArea.setPromptText("What might they bring to an auction? Specialty items, rarities, asking prices...");
+    private Stage stage = new Stage();
+    private ComboBox<User> cmboReferrer = new ComboBox<>();
+    private TextField txtName = new TextField();
+    private TextField txtPhone = new TextField();
+    private TextField txtEmail = new TextField();
+    private TextArea txtNotes = new TextArea();
+    private Button btnSave = new Button("Save");
+    private Button btnCancel = new Button("Cancel");
 
+    public LeadForm(PotentialSeller existing, User referrer) {
+        this.existing = existing;
+        this.referrer = referrer;
+    }
+
+    public void showAndWait() {
+        cmboReferrer.getItems().addAll(DataStore.getUsers());
+        cmboReferrer.setPromptText("Who referred them?");
+        txtNotes.setPrefRowCount(4);
+        txtNotes.setPrefColumnCount(25);   // not too wide, so the labels on the left fit
+        txtNotes.setWrapText(true);
+        txtNotes.setPromptText("What might they bring to an auction? Specialty items, rarities, asking prices...");
+
+        // Which user should be selected in the "Referred by" box?
+        int referrerID = 0;
         if (existing != null) {
-            nameField.setText(existing.getName());
-            phoneField.setText(existing.getPhoneNumber());
-            emailField.setText(existing.getEmailAddress());
-            notesArea.setText(existing.getNotes());
-            Ui.selectByID(referrerBox, existing.getReferringUserID(), User::getUserID);
-        } else if (referrer != null) {
-            Ui.selectByID(referrerBox, referrer.getUserID(), User::getUserID);
+            referrerID = existing.getReferringUserID();
+            txtName.setText(existing.getName());
+            txtPhone.setText(existing.getPhoneNumber());
+            txtEmail.setText(existing.getEmailAddress());
+            txtNotes.setText(existing.getNotes());
+            stage.setTitle("Edit Sales Lead");
+        } else {
+            if (referrer != null) {
+                referrerID = referrer.getUserID();
+            }
+            stage.setTitle("New Sales Lead");
+        }
+        for (User user : cmboReferrer.getItems()) {
+            if (user.getUserID() == referrerID) {
+                cmboReferrer.setValue(user);
+            }
         }
 
-        Button saveBtn = new Button("Save");
-        saveBtn.setDefaultButton(true);
-        Button cancelBtn = new Button("Cancel");
-        cancelBtn.setOnAction(e -> stage.close());
+        GridPane pane = new GridPane();
+        pane.setHgap(10);
+        pane.setVgap(10);
+        pane.setPadding(new Insets(15));
+        pane.add(new Label("Referred by:"), 0, 0);
+        pane.add(cmboReferrer, 1, 0);
+        pane.add(new Label("Name:"), 0, 1);
+        pane.add(txtName, 1, 1);
+        pane.add(new Label("Phone:"), 0, 2);
+        pane.add(txtPhone, 1, 2);
+        pane.add(new Label("Email:"), 0, 3);
+        pane.add(txtEmail, 1, 3);
+        pane.add(new Label("Notes:"), 0, 4);
+        pane.add(txtNotes, 1, 4);
+        pane.add(new HBox(10, btnSave, btnCancel), 1, 5);
 
-        saveBtn.setOnAction(e -> {
-            User ref = referrerBox.getValue();
-            String name = nameField.getText().trim();
-            String phone = phoneField.getText().trim();
-            String email = emailField.getText().trim();
-            String notes = notesArea.getText().trim();
+        btnSave.setOnAction(e -> save());
+        btnCancel.setOnAction(e -> stage.close());
 
-            if (ref == null) {
-                Ui.error("Please choose the user who referred this lead.");
-                return;
-            }
-            if (name.isEmpty() || name.length() > 100) {
-                Ui.error("Name is required (up to 100 characters).");
-                return;
-            }
-            if (phone.length() > 20 || email.length() > 100 || notes.length() > 255) {
-                Ui.error("Phone can be 20 characters, email 100, and notes 255 at most.");
-                return;
-            }
+        stage.setScene(new Scene(pane, 540, 340));
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.showAndWait();
+    }
 
-            PotentialSeller lead = new PotentialSeller(
-                    existing == null ? 0 : existing.getPotentialSellerID(),
-                    name, phone, email, notes, ref.getUserID(), ref.getFullName());
-            DataStore.saveLead(lead);
+    private void save() {
+        User ref = cmboReferrer.getValue();
+        String name = txtName.getText().trim();
+        String phone = txtPhone.getText().trim();
+        String email = txtEmail.getText().trim();
+        String notes = txtNotes.getText().trim();
+
+        if (ref == null) {
+            Ui.error("Please choose the user who referred this lead.");
+            return;
+        }
+        if (name.isEmpty() || name.length() > 100) {
+            Ui.error("Name is required (up to 100 characters).");
+            return;
+        }
+        if (phone.length() > 20 || email.length() > 100 || notes.length() > 255) {
+            Ui.error("Phone can be 20 characters, email 100, and notes 255 at most.");
+            return;
+        }
+
+        int leadID = 0;   // 0 = new lead
+        if (existing != null) {
+            leadID = existing.getPotentialSellerID();
+        }
+        PotentialSeller lead = new PotentialSeller(leadID, name, phone, email, notes,
+                ref.getUserID(), ref.getFullName());
+
+        if (DataStore.saveLead(lead)) {
             stage.close();
-        });
-
-        GridPane form = Ui.formGrid();
-        form.addRow(0, new Label("Referred by:"), referrerBox);
-        form.addRow(1, new Label("Name:"), nameField);
-        form.addRow(2, new Label("Phone:"), phoneField);
-        form.addRow(3, new Label("Email:"), emailField);
-        form.addRow(4, new Label("Notes:"), notesArea);
-        form.add(new HBox(10, saveBtn, cancelBtn), 1, 5);
-
-        stage.setScene(new Scene(form, 460, 340));
-        stage.show();
+        }
     }
 }

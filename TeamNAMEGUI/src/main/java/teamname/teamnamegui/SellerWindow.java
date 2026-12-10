@@ -1,111 +1,141 @@
 package teamname.teamnamegui;
 
-import java.util.ArrayList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.TableView;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
 import javafx.stage.Stage;
 
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
- * @purpose Seller window: choose a seller by name, see their items and the bids on each,
- *          create a new item or edit the selected one. No IDs are ever shown or typed.
+ * @date 12/10/2026
+ * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
+ * @purpose Seller window (replaces Part 3's seller menu).
+ *          Choose a seller by name, see their items, click an item to see its bids,
+ *          and create a new item or edit the selected one. No IDs are ever shown or typed.
  */
 public class SellerWindow {
 
-    public static void show() {
-        // Each window has its own Stage. Controls and layout Nodes are added to
-        // a Scene and then attached to this Stage with setScene(...).
-        Stage stage = new Stage();
-        stage.setTitle("EZAuction - Seller");
+    private Stage stage = new Stage();
+    private ComboBox<User> cmboSeller = new ComboBox<>();
+    private Button btnNewSeller = new Button("New Seller...");
+    private Button btnRefresh = new Button("Refresh");
+    private ListView<Item> lstItems = new ListView<>();
+    private Button btnNewItem = new Button("New Item...");
+    private Button btnEditItem = new Button("Edit Selected Item...");
+    private ListView<Bid> lstBids = new ListView<>();
 
-        // choose which seller you are
-        ComboBox<User> sellerBox = new ComboBox<>();
-        sellerBox.setPromptText("Choose a seller");
-        sellerBox.setPrefWidth(200);
-        Button newSellerBtn = new Button("New Seller...");
-        newSellerBtn.setOnAction(e -> UserForm.show(null, "Seller",
-                saved -> Ui.selectByID(sellerBox, saved.getUserID(), User::getUserID)));
+    public void show() {
+        cmboSeller.setPromptText("Choose a seller");
+        cmboSeller.setPrefWidth(200);
+        lstBids.setPrefHeight(140);
 
-        // this seller's items
-        TableView<Item> itemTable = new TableView<>();
-        Ui.addColumns(itemTable,
-                Ui.column("Item", Item::getTitle, 170),
-                Ui.column("Category", Item::getCategoryName, 90),
-                Ui.column("Starting Price", i -> Ui.money(i.getStartingPrice()), 110),
-                Ui.column("Current Price", i -> Ui.money(i.getCurrentPrice()), 110),
-                Ui.column("High Bidder", Item::getHighBidderName, 130),
-                Ui.column("Closes", i -> i.getCloseDate() == null ? "" : i.getCloseDate().format(Ui.DATE), 90),
-                Ui.column("Status", Item::getStatus, 70));
-        itemTable.setPlaceholder(new Label("Choose a seller to see their items."));
-        VBox.setVgrow(itemTable, Priority.ALWAYS);
+        // Column titles above each list, in the same monospaced font so they line up
+        Label lblItemHeader = new Label(Item.header());
+        Label lblBidHeader = new Label(Bid.header());
+        Ui.useMonospace(lblItemHeader);
+        Ui.useMonospace(lstItems);
+        Ui.useMonospace(lblBidHeader);
+        Ui.useMonospace(lstBids);
 
-        // bids on the selected item (associated records)
-        TableView<Bid> bidTable = Ui.bidTable();
-        itemTable.getSelectionModel().selectedItemProperty().addListener((obs, old, item) -> {
-            if (item == null) {
-                bidTable.getItems().clear();
-            } else {
-                bidTable.getItems().setAll(DataStore.getBidsForItem(item));
-            }
-        });
-
-        // reloading from the database
-        Runnable loadItems = () -> {
-            User seller = sellerBox.getValue();
-            Ui.reload(itemTable, seller == null ? new ArrayList<>() : DataStore.getItemsBySeller(seller),
-                    Item::getItemID);
-        };
-        sellerBox.valueProperty().addListener((obs, old, seller) -> loadItems.run());
-
-        Runnable refresh = () -> {
-            Ui.reloadCombo(sellerBox, DataStore.getUsersByRole("Seller"), User::getUserID);
-            loadItems.run();
-        };
-        refresh.run();
-        // DataStore listener callbacks refresh JavaFX controls after database changes.
-        // Remove the listener when the Stage closes to avoid updating a hidden window.
-        DataStore.addChangeListener(refresh);                               // live updates
-        stage.setOnHidden(e -> DataStore.removeChangeListener(refresh));
-
-        // buttons
-        Button newItemBtn = new Button("New Item...");
-        newItemBtn.setOnAction(e -> {
-            if (sellerBox.getValue() == null) {
-                Ui.error("Choose a seller first.");
-                return;
-            }
-            ItemForm.show(null, sellerBox.getValue());
-        });
-
-        Button editItemBtn = new Button("Edit Selected Item...");
-        editItemBtn.setOnAction(e -> {
-            Item selected = itemTable.getSelectionModel().getSelectedItem();
-            if (selected == null) {
-                Ui.error("Click an item in the table first.");
-                return;
-            }
-            ItemForm.show(selected, sellerBox.getValue());
-        });
-
-        HBox top = new HBox(10, new Label("Seller:"), sellerBox, newSellerBtn);
+        HBox top = new HBox(10, new Label("Seller:"), cmboSeller, btnNewSeller, btnRefresh);
         top.setAlignment(Pos.CENTER_LEFT);
-        VBox root = new VBox(10,
-                top,
-                new Label("Items for sale"), itemTable,
-                new HBox(10, newItemBtn, editItemBtn),
-                new Label("Bids on the selected item"), bidTable);
-        root.setPadding(new Insets(12));
+        VBox pane = new VBox(8, top,
+                new Label("Items for sale (click one to see its bids)"), lblItemHeader, lstItems,
+                new HBox(10, btnNewItem, btnEditItem),
+                new Label("Bids on the selected item"), lblBidHeader, lstBids);
+        pane.setPadding(new Insets(12));
 
-        stage.setScene(new Scene(root, 800, 560));
+        // ----- event handling -----
+        cmboSeller.setOnAction(e -> loadItems());
+        lstItems.setOnMouseClicked(e -> loadBids());
+        btnRefresh.setOnAction(e -> loadSellers());
+        btnNewSeller.setOnAction(e -> newSeller());
+        btnNewItem.setOnAction(e -> newItem());
+        btnEditItem.setOnAction(e -> editItem());
+
+        loadSellers();
+
+        stage.setTitle("EZAuction - Seller");
+        stage.setScene(new Scene(pane, 800, 580));
         stage.show();
+    }
+
+    // Fills the seller drop-down from the database, keeping the same seller selected
+    private void loadSellers() {
+        int selectedID = 0;
+        if (cmboSeller.getValue() != null) {
+            selectedID = cmboSeller.getValue().getUserID();
+        }
+        cmboSeller.setValue(null);
+        cmboSeller.getItems().clear();
+        cmboSeller.getItems().addAll(DataStore.getUsersByRole("Seller"));
+        for (User user : cmboSeller.getItems()) {
+            if (user.getUserID() == selectedID) {
+                cmboSeller.setValue(user);
+            }
+        }
+        loadItems();
+    }
+
+    // Shows the chosen seller's items, keeping the same item selected
+    private void loadItems() {
+        int selectedID = 0;
+        if (lstItems.getSelectionModel().getSelectedItem() != null) {
+            selectedID = lstItems.getSelectionModel().getSelectedItem().getItemID();
+        }
+        lstItems.getItems().clear();
+        User seller = cmboSeller.getValue();
+        if (seller != null) {
+            lstItems.getItems().addAll(DataStore.getItemsBySeller(seller));
+        }
+        for (Item item : lstItems.getItems()) {
+            if (item.getItemID() == selectedID) {
+                lstItems.getSelectionModel().select(item);
+            }
+        }
+        loadBids();
+    }
+
+    // Shows every bid on the selected item (associated records)
+    private void loadBids() {
+        lstBids.getItems().clear();
+        Item item = lstItems.getSelectionModel().getSelectedItem();
+        if (item != null) {
+            lstBids.getItems().addAll(DataStore.getBidsForItem(item));
+        }
+    }
+
+    private void newSeller() {
+        User saved = new UserForm(null, "Seller").showAndWait();
+        if (saved != null) {
+            loadSellers();
+            // select the seller we just created
+            for (User user : cmboSeller.getItems()) {
+                if (user.getUsername().equals(saved.getUsername())) {
+                    cmboSeller.setValue(user);
+                }
+            }
+        }
+    }
+
+    private void newItem() {
+        if (cmboSeller.getValue() == null) {
+            Ui.error("Choose a seller first.");
+            return;
+        }
+        new ItemForm(null, cmboSeller.getValue()).showAndWait();
+        loadItems();   // the form has closed, so show the new item
+    }
+
+    private void editItem() {
+        Item selected = lstItems.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            Ui.error("Click an item in the list first.");
+            return;
+        }
+        new ItemForm(selected, cmboSeller.getValue()).showAndWait();
+        loadItems();
     }
 }

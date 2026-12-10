@@ -52,7 +52,10 @@ public class User {
     }
 
     public String getPhone() {
-        return phone == null ? "" : phone;
+                if (phone == null) {
+            return "";
+        }
+        return phone;
     }
 
     public String getFullName() {

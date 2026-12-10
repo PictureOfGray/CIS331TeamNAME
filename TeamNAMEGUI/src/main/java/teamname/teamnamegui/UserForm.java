@@ -1,105 +1,127 @@
 package teamname.teamnamegui;
 
-import java.util.function.Consumer;
+import javafx.geometry.Insets;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
- * @purpose ONE form for creating and editing users (sellers, buyers and admins).
- *          existing = null creates a new user with "presetRole" already chosen.
- *          onSaved (may be null) receives the saved user, e.g. so a window can select them.
+ * @date 12/10/2026
+ * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified to our class level, tested it, and adapted it.
+ * @purpose ONE form for creating and editing users (buyers, sellers and admins).
+ *          new UserForm(null, "Seller") -> empty form with Seller already chosen.
+ *          new UserForm(user, "")       -> form filled in, Save updates that user.
  */
 public class UserForm {
 
-    public static void show(User existing, String presetRole, Consumer<User> onSaved) {
-        Stage stage = new Stage();
-        // APPLICATION_MODAL stops interaction with the application's other windows
-        // until this form is closed.
-        stage.initModality(Modality.APPLICATION_MODAL);
-        stage.setTitle(existing == null ? "New User" : "Edit User");
+    private User existing;        // null when creating a new user
+    private String presetRole;    // role chosen ahead of time for a new user
+    private User savedUser = null; // the user that was saved (stays null if Cancel was clicked)
 
-        ComboBox<String> roleBox = new ComboBox<>();
-        roleBox.getItems().setAll(DataStore.getRoleNames());
-        roleBox.setValue(existing == null ? presetRole : existing.getRoleName());
-        TextField firstField = new TextField();
-        TextField lastField = new TextField();
-        TextField usernameField = new TextField();
-        TextField emailField = new TextField();
-        TextField phoneField = new TextField();
-        phoneField.setPromptText("10 digits, optional");
+    private Stage stage = new Stage();
+    private ComboBox<String> cmboRole = new ComboBox<>();
+    private TextField txtFirst = new TextField();
+    private TextField txtLast = new TextField();
+    private TextField txtUsername = new TextField();
+    private TextField txtEmail = new TextField();
+    private TextField txtPhone = new TextField();
+    private Button btnSave = new Button("Save");
+    private Button btnCancel = new Button("Cancel");
 
-        if (existing != null) {
-            firstField.setText(existing.getFirstName());
-            lastField.setText(existing.getLastName());
-            usernameField.setText(existing.getUsername());
-            emailField.setText(existing.getEmail());
-            phoneField.setText(existing.getPhone());
+    public UserForm(User existing, String presetRole) {
+        this.existing = existing;
+        this.presetRole = presetRole;
+    }
+
+    // Opens the form and waits until it closes.
+    // Returns the saved user, or null if nothing was saved.
+    public User showAndWait() {
+        cmboRole.getItems().addAll(DataStore.getRoleNames());
+        txtPhone.setPromptText("10 digits, optional");
+
+        if (existing == null) {
+            cmboRole.setValue(presetRole);
+            stage.setTitle("New User");
+        } else {
+            cmboRole.setValue(existing.getRoleName());
+            txtFirst.setText(existing.getFirstName());
+            txtLast.setText(existing.getLastName());
+            txtUsername.setText(existing.getUsername());
+            txtEmail.setText(existing.getEmail());
+            txtPhone.setText(existing.getPhone());
+            stage.setTitle("Edit User");
         }
 
-        Button saveBtn = new Button("Save");
-        saveBtn.setDefaultButton(true);
-        Button cancelBtn = new Button("Cancel");
-        // setOnAction receives a JavaFX ActionEvent when the button is clicked.
-        // stage.close() removes this window and returns control to its owner.
-        cancelBtn.setOnAction(e -> stage.close());
+        GridPane pane = new GridPane();
+        pane.setHgap(10);
+        pane.setVgap(10);
+        pane.setPadding(new Insets(15));
+        pane.add(new Label("Role:"), 0, 0);
+        pane.add(cmboRole, 1, 0);
+        pane.add(new Label("First name:"), 0, 1);
+        pane.add(txtFirst, 1, 1);
+        pane.add(new Label("Last name:"), 0, 2);
+        pane.add(txtLast, 1, 2);
+        pane.add(new Label("Username:"), 0, 3);
+        pane.add(txtUsername, 1, 3);
+        pane.add(new Label("Email:"), 0, 4);
+        pane.add(txtEmail, 1, 4);
+        pane.add(new Label("Phone:"), 0, 5);
+        pane.add(txtPhone, 1, 5);
+        pane.add(new HBox(10, btnSave, btnCancel), 1, 6);
 
-        saveBtn.setOnAction(e -> {
-            String role = roleBox.getValue();
-            String first = firstField.getText().trim();
-            String last = lastField.getText().trim();
-            String username = usernameField.getText().trim();
-            String email = emailField.getText().trim();
-            String phone = phoneField.getText().replaceAll("[^0-9]", ""); // keep digits only
+        btnSave.setOnAction(e -> save());
+        btnCancel.setOnAction(e -> stage.close());
 
-            if (role == null) {
-                Ui.error("Please choose a role.");
-                return;
-            }
-            if (first.isEmpty() || last.isEmpty() || first.length() > 40 || last.length() > 40) {
-                Ui.error("First and last name are required (up to 40 characters each).");
-                return;
-            }
-            if (username.isEmpty() || username.length() > 30) {
-                Ui.error("Username is required (up to 30 characters).");
-                return;
-            }
-            if (!email.contains("@") || email.length() > 100) {
-                Ui.error("Please enter a valid email address.");
-                return;
-            }
-            if (phone.length() > 10) {
-                Ui.error("Phone number can have at most 10 digits.");
-                return;
-            }
+        stage.setScene(new Scene(pane, 380, 320));
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.showAndWait();
+        return savedUser;
+    }
 
-            User user = new User(existing == null ? 0 : existing.getUserID(), role, username,
-                    first, last, email, phone.isEmpty() ? null : phone);
-            DataStore.saveUser(user);   // shows an error pop-up and stays open if it fails
+    private void save() {
+        String role = cmboRole.getValue();
+        String first = txtFirst.getText().trim();
+        String last = txtLast.getText().trim();
+        String username = txtUsername.getText().trim();
+        String email = txtEmail.getText().trim();
+        String phone = txtPhone.getText().replace("-", "").replace(" ", "").replace("(", "").replace(")", "");
+
+        if (role == null) {
+            Ui.error("Please choose a role.");
+            return;
+        }
+        if (first.isEmpty() || last.isEmpty() || first.length() > 40 || last.length() > 40) {
+            Ui.error("First and last name are required (up to 40 characters each).");
+            return;
+        }
+        if (username.isEmpty() || username.length() > 30) {
+            Ui.error("Username is required (up to 30 characters).");
+            return;
+        }
+        if (!email.contains("@") || email.length() > 100) {
+            Ui.error("Please enter a valid email address.");
+            return;
+        }
+        if (phone.length() > 10) {
+            Ui.error("Phone number can have at most 10 digits.");
+            return;
+        }
+
+        int userID = 0;   // 0 = new user; the database picks the real UserID
+        if (existing != null) {
+            userID = existing.getUserID();
+        }
+        User user = new User(userID, role, username, first, last, email, phone);
+
+        // If the username or email is already taken, the database refuses it (UNIQUE columns),
+        // runDBQuery shows the message, and the form stays open so it can be fixed.
+        if (DataStore.saveUser(user)) {
+            savedUser = user;
             stage.close();
-            if (onSaved != null) {
-                onSaved.accept(user);
-            }
-        });
-
-        GridPane form = Ui.formGrid();
-        form.addRow(0, new Label("Role:"), roleBox);
-        form.addRow(1, new Label("First name:"), firstField);
-        form.addRow(2, new Label("Last name:"), lastField);
-        form.addRow(3, new Label("Username:"), usernameField);
-        form.addRow(4, new Label("Email:"), emailField);
-        form.addRow(5, new Label("Phone:"), phoneField);
-        form.add(new HBox(10, saveBtn, cancelBtn), 1, 6);
-
-        stage.setScene(new Scene(form, 380, 310));
-        stage.show();
+        }
     }
 }

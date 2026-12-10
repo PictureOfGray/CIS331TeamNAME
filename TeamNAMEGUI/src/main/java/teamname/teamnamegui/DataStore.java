@@ -1,362 +1,309 @@
 package teamname.teamnamegui;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.sql.Timestamp;
-import java.sql.Types;
-import java.time.LocalDate;
+import java.sql.*;
 import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
- * @purpose The ONE place the GUI reads and writes data. Every method talks to the
- *          MySQL database in real time (no loading/saving files).
- *          - JOIN queries turn ID numbers into names for display.
- *          - Database inputs are sent separately from the SQL text, so quotes such
- *            as "Sisyphus's" remain ordinary text instead of changing the SQL.
- *          - After any change, every open window is told to refresh (live updates).
+ * @date 12/10/2026
+ * @purpose The ONE class that talks to the MySQL database. Every window calls these methods.
+ *          We work with the database in real time: every save runs an INSERT or UPDATE right away.
+ *          All queries go through Dr. E's runDBQuery helper, and JOIN queries turn
+ *          ID numbers into names (e.g. a bid shows "Tyler User", not "BuyerID 2").
  */
 public class DataStore {
 
-    // =====================================================================
-    //  LIVE UPDATES: windows register a refresh method; we call them all
-    //  after anything in the database changes.
-    // =====================================================================
-    private static final List<Runnable> listeners = new ArrayList<>();
+    // Class level, readable anywhere (same as Dr. E's examples)
+    static ResultSet rs;
+    static Statement stmt;
+    static Connection conn;
 
-    public static void addChangeListener(Runnable refresh) {
-        listeners.add(refresh);
-    }
+    /*
+     * Dr. E's runDBQuery helper, with three small changes:
+     *  1. It opens the connection once and re-uses it. (Opening a brand-new connection
+     *     for every query can hit MySQL's limit on open connections during a long demo.)
+     *  2. Errors show in a pop-up instead of System.out (Part 4: no console output).
+     *  3. It returns true if the query worked and false if it didn't.
+     *
+     * queryType Legend:
+     * 's' - SELECT Query
+     * 'o' - INSERT, UPDATE, DELETE Query
+     */
+    public static boolean runDBQuery(String query, char queryType) {
+        String url = "jdbc:mysql://localhost:3306/javauser?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
+        String username = "javauser";
+        String password = "javapass";
 
-    public static void removeChangeListener(Runnable refresh) {
-        listeners.remove(refresh);
-    }
-
-    private static void fireChanged() {
-        for (Runnable refresh : new ArrayList<>(listeners)) {
-            refresh.run();
-        }
-    }
-
-    // =====================================================================
-    //  SMALL HELPERS so each query below is only a few lines
-    // =====================================================================
-
-    // Turns one row of a ResultSet into one object
-    private interface RowMapper<T> {
-        T map(ResultSet rs) throws SQLException;
-    }
-
-    // Sends each value to the database separately, in parameter order.
-    // This keeps user-entered text such as names and descriptions safe and readable.
-    private static void setParams(PreparedStatement ps, Object... params) throws SQLException {
-        for (int i = 0; i < params.length; i++) {
-            Object p = params[i];
-            if (p == null) {
-                ps.setNull(i + 1, Types.INTEGER);
-            } else if (p instanceof LocalDate) {
-                ps.setDate(i + 1, java.sql.Date.valueOf((LocalDate) p));
-            } else {
-                ps.setObject(i + 1, p);
+        try {
+            if (conn == null || conn.isClosed()) {
+                conn = DriverManager.getConnection(url, username, password);
             }
-        }
-    }
 
-    // Runs a SELECT and returns one object per row
-    private static <T> List<T> query(String sql, RowMapper<T> mapper, Object... params) throws SQLException {
-        List<T> results = new ArrayList<>();
-        try (PreparedStatement ps = Database.get().prepareStatement(sql)) {
-            setParams(ps, params);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    results.add(mapper.map(rs));
-                }
+            if (queryType == 's') { // If it is a SELECT query
+                rs = null;
+                stmt = conn.createStatement();
+                rs = stmt.executeQuery(query); // Fill the Class level ResultSet
+            } else { // else it is an INSERT, UPDATE, or DELETE query.
+                stmt = conn.createStatement();
+                stmt.executeUpdate(query);
+                // No results to read!
             }
-        }
-        return results;
-    }
-
-    // Runs an UPDATE or DELETE
-    private static void update(String sql, Object... params) throws SQLException {
-        try (PreparedStatement ps = Database.get().prepareStatement(sql)) {
-            setParams(ps, params);
-            ps.executeUpdate();
+            return true;
+        } catch (Exception ex) {
+            Ui.error("Database problem:\n\n" + ex.getMessage());
+            return false;
         }
     }
 
-    // Runs an INSERT and returns the new AUTO_INCREMENT ID the database made
-    private static int insert(String sql, Object... params) throws SQLException {
-        try (PreparedStatement ps = Database.get().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            setParams(ps, params);
-            ps.executeUpdate();
-            try (ResultSet keys = ps.getGeneratedKeys()) {
-                if (keys.next()) {
-                    return keys.getInt(1);
-                }
-                return 0;
-            }
+    /*
+     * Puts text inside single quotes for a SQL statement.
+     * A single quote inside the text is doubled, which is how SQL writes it,
+     * so "Sisyphus's bolder" becomes 'Sisyphus''s bolder' and doesn't break the query.
+     * Empty text becomes NULL.
+     */
+    public static String sqlText(String text) {
+        if (text == null || text.isEmpty()) {
+            return "NULL";
         }
+        return "'" + text.replace("'", "''") + "'";
     }
 
-    // Wraps a database error in a message the GUI shows in a pop-up
-    private static RuntimeException fail(String action, SQLException ex) {
-        return new RuntimeException("Could not " + action + ".\n\nDatabase message: " + ex.getMessage(), ex);
+    // Empty columns come back as null. This turns them into "" so lists don't show the word "null".
+    private static String blankIfNull(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text;
     }
 
-    private static LocalDate toLocalDate(java.sql.Date date) {
-        if (date == null) {
-            return null;
+    // Database dates come back like "2026-12-06 00:00:00". This keeps just "2026-12-06".
+    private static String dateOnly(String dateTime) {
+        if (dateTime == null) {
+            return "";
         }
-        return date.toLocalDate();
+        if (dateTime.length() > 10) {
+            return dateTime.substring(0, 10);
+        }
+        return dateTime;
+    }
+
+    // Bid times come back like "2026-12-10 12:59:09.0". This keeps "2026-12-10 12:59:09".
+    private static String dateTimeOnly(String dateTime) {
+        if (dateTime == null) {
+            return "";
+        }
+        if (dateTime.length() > 19) {
+            return dateTime.substring(0, 19);
+        }
+        return dateTime;
     }
 
     // =====================================================================
-    //  USERS  (User_Account JOIN Role)
+    //  USERS   (User_Account JOIN Role, so we get the role's name)
     // =====================================================================
     private static final String USER_SELECT =
             "SELECT u.UserID, r.RoleName, u.Username, u.FirstName, u.LastName, u.Email, u.Phone "
             + "FROM User_Account u JOIN Role r ON u.RoleID = r.RoleID ";
 
-    private static User mapUser(ResultSet rs) throws SQLException {
-        return new User(rs.getInt("UserID"), rs.getString("RoleName"), rs.getString("Username"),
-                rs.getString("FirstName"), rs.getString("LastName"), rs.getString("Email"),
-                rs.getString("Phone"));
+    // Runs a user SELECT and turns each row into a User object
+    private static ArrayList<User> loadUsers(String query) {
+        ArrayList<User> users = new ArrayList<>();
+        runDBQuery(query, 's');
+        try {
+            while (rs.next()) {
+                users.add(new User(rs.getInt("UserID"), rs.getString("RoleName"), rs.getString("Username"),
+                        rs.getString("FirstName"), rs.getString("LastName"), rs.getString("Email"),
+                        rs.getString("Phone")));
+            }
+        } catch (Exception ex) {
+            // runDBQuery already showed the error
+        }
+        return users;
     }
 
-    public static List<User> getUsers() {
-        try {
-            return query(USER_SELECT + "ORDER BY u.FirstName, u.LastName", DataStore::mapUser);
-        } catch (SQLException ex) {
-            throw fail("load users", ex);
-        }
+    public static ArrayList<User> getUsers() {
+        return loadUsers(USER_SELECT + "ORDER BY u.FirstName, u.LastName");
     }
 
     // roleName is "Buyer", "Seller" or "Admin"
-    public static List<User> getUsersByRole(String roleName) {
-        try {
-            return query(USER_SELECT + "WHERE r.RoleName = ? ORDER BY u.FirstName, u.LastName",
-                    DataStore::mapUser, roleName);
-        } catch (SQLException ex) {
-            throw fail("load " + roleName + " accounts", ex);
-        }
+    public static ArrayList<User> getUsersByRole(String roleName) {
+        return loadUsers(USER_SELECT + "WHERE r.RoleName = " + sqlText(roleName)
+                + " ORDER BY u.FirstName, u.LastName");
     }
 
     public static User getUser(int userID) {
-        try {
-            List<User> found = query(USER_SELECT + "WHERE u.UserID = ?", DataStore::mapUser, userID);
-            if (found.isEmpty()) {
-                return null;
-            }
-            return found.get(0);
-        } catch (SQLException ex) {
-            throw fail("load the user", ex);
-        }
-    }
-
-    // Users who have won at least one auction (they can have payment plans)
-    public static List<User> getUsersWithWins() {
-        try {
-            return query(USER_SELECT
-                    + "WHERE u.UserID IN (SELECT b.BuyerID FROM Sale s JOIN Bid b ON s.WinningBidID = b.BidID) "
-                    + "ORDER BY u.FirstName, u.LastName", DataStore::mapUser);
-        } catch (SQLException ex) {
-            throw fail("load buyers with won auctions", ex);
-        }
-    }
-
-    public static List<String> getRoleNames() {
-        try {
-            return query("SELECT RoleName FROM Role ORDER BY RoleID", rs -> rs.getString("RoleName"));
-        } catch (SQLException ex) {
-            throw fail("load roles", ex);
-        }
-    }
-
-    // Creates a new user (userID 0) or updates an existing one. Same method for both.
-    public static void saveUser(User user) {
-        try {
-            if (user.getUserID() == 0) {
-                // PasswordHash is required by the table, but this app has no log-in screen yet
-                int newID = insert("INSERT INTO User_Account "
-                        + "(RoleID, Username, PasswordHash, FirstName, LastName, Email, Phone) "
-                        + "VALUES ((SELECT RoleID FROM Role WHERE RoleName = ?), ?, 'not-set', ?, ?, ?, ?)",
-                        user.getRoleName(), user.getUsername(), user.getFirstName(), user.getLastName(),
-                        user.getEmail(), user.getPhone());
-                user.setUserID(newID);
-            } else {
-                update("UPDATE User_Account SET RoleID = (SELECT RoleID FROM Role WHERE RoleName = ?), "
-                        + "Username = ?, FirstName = ?, LastName = ?, Email = ?, Phone = ? WHERE UserID = ?",
-                        user.getRoleName(), user.getUsername(), user.getFirstName(), user.getLastName(),
-                        user.getEmail(), user.getPhone(), user.getUserID());
-            }
-        } catch (SQLException ex) {
-            if (ex.getErrorCode() == 1062) { // MySQL code for "duplicate value in a UNIQUE column"
-                throw new RuntimeException("That username or email is already used by another account.", ex);
-            }
-            throw fail("save the user", ex);
-        }
-        fireChanged();
-    }
-
-    // =====================================================================
-    //  CATEGORIES
-    // =====================================================================
-    public static List<Category> getCategories() {
-        try {
-            return query("SELECT CategoryID, CategoryName, Description FROM Category ORDER BY CategoryName",
-                    rs -> new Category(rs.getInt("CategoryID"), rs.getString("CategoryName"),
-                            rs.getString("Description")));
-        } catch (SQLException ex) {
-            throw fail("load categories", ex);
-        }
-    }
-
-    // =====================================================================
-    //  ITEMS (auction listings)
-    //  JOINs pull in the seller's name, the category name, and the high bid + bidder.
-    // =====================================================================
-    private static final String ITEM_SELECT =
-            "SELECT i.ItemID, i.SellerID, i.CategoryID, i.Title, i.Description, i.StartingPrice, "
-            + "       i.CloseDate, i.ItemStatus, "
-            + "       CONCAT(s.FirstName, ' ', s.LastName) AS SellerName, c.CategoryName, "
-            + "       hb.HighBid, hb.BidCount, "
-            + "       (SELECT CONCAT(u.FirstName, ' ', u.LastName) "
-            + "          FROM Bid b2 JOIN User_Account u ON b2.BuyerID = u.UserID "
-            + "         WHERE b2.ItemID = i.ItemID "
-            + "         ORDER BY b2.BidAmount DESC, b2.BidTime ASC, b2.BidID ASC LIMIT 1) AS HighBidder "
-            + "FROM Item i "
-            + "JOIN User_Account s ON i.SellerID = s.UserID "
-            + "JOIN Category c ON i.CategoryID = c.CategoryID "
-            + "LEFT JOIN (SELECT ItemID, MAX(BidAmount) AS HighBid, COUNT(*) AS BidCount "
-            + "             FROM Bid GROUP BY ItemID) hb ON hb.ItemID = i.ItemID ";
-
-    private static final String ITEM_ORDER = " ORDER BY i.CloseDate, i.Title";
-
-    private static Item mapItem(ResultSet rs) throws SQLException {
-        Timestamp close = rs.getTimestamp("CloseDate");
-        LocalDate closeDate = null;
-        if (close != null) {
-            closeDate = close.toLocalDateTime().toLocalDate();
-        }
-        Item item = new Item(rs.getInt("ItemID"), rs.getInt("SellerID"), rs.getInt("CategoryID"),
-                rs.getString("Title"), rs.getString("Description"),
-                rs.getBigDecimal("StartingPrice").doubleValue(),
-                closeDate,
-                rs.getString("ItemStatus"));
-        BigDecimal highBid = rs.getBigDecimal("HighBid");
-        double highBidAmount = 0;
-        if (highBid != null) {
-            highBidAmount = highBid.doubleValue();
-        }
-        item.setDisplayInfo(rs.getString("SellerName"), rs.getString("CategoryName"),
-                highBidAmount, rs.getInt("BidCount"),
-                rs.getString("HighBidder"));
-        return item;
-    }
-
-    private static List<Item> queryItems(String where, String what, Object... params) {
-        try {
-            return query(ITEM_SELECT + where + ITEM_ORDER, DataStore::mapItem, params);
-        } catch (SQLException ex) {
-            throw fail("load " + what, ex);
-        }
-    }
-
-    public static List<Item> getAllItems() {
-        return queryItems("", "items");
-    }
-
-    public static List<Item> getItemsBySeller(User seller) {
-        return queryItems("WHERE i.SellerID = ?", "the seller's items", seller.getUserID());
-    }
-
-    // Open items, optionally only in one category (null or "All categories" = every category)
-    public static List<Item> getOpenItems(Category category) {
-        if (category == null || category.getCategoryID() == 0) {
-            return queryItems("WHERE i.ItemStatus = 'OPEN'", "open auctions");
-        }
-        return queryItems("WHERE i.ItemStatus = 'OPEN' AND i.CategoryID = ?", "open auctions",
-                category.getCategoryID());
-    }
-
-    // Report: open items whose current price (high bid, or starting price if no bids) is at least minPrice
-    public static List<Item> getOpenItemsAtLeast(double minPrice) {
-        return queryItems("WHERE i.ItemStatus = 'OPEN' AND COALESCE(hb.HighBid, i.StartingPrice) >= ?",
-                "items for sale", minPrice);
-    }
-
-    public static Item getItem(int itemID) {
-        List<Item> found = queryItems("WHERE i.ItemID = ?", "the item", itemID);
+        ArrayList<User> found = loadUsers(USER_SELECT + "WHERE u.UserID = " + userID);
         if (found.isEmpty()) {
             return null;
         }
         return found.get(0);
     }
 
-    // Creates a new item (itemID 0) or updates an existing one. Same method for both.
-    public static void saveItem(Item item) {
+    public static ArrayList<String> getRoleNames() {
+        ArrayList<String> roles = new ArrayList<>();
+        runDBQuery("SELECT RoleName FROM Role ORDER BY RoleID", 's');
         try {
-            if (item.getItemID() == 0) {
-                int newID = insert("INSERT INTO Item "
-                        + "(SellerID, CategoryID, Title, Description, StartingPrice, CloseDate, ItemStatus) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, 'OPEN')",
-                        item.getSellerID(), item.getCategoryID(), item.getTitle(), item.getDescription(),
-                        BigDecimal.valueOf(item.getStartingPrice()), item.getCloseDate());
-                item.setItemID(newID);
-            } else {
-                update("UPDATE Item SET CategoryID = ?, Title = ?, Description = ?, StartingPrice = ?, "
-                        + "CloseDate = ? WHERE ItemID = ?",
-                        item.getCategoryID(), item.getTitle(), item.getDescription(),
-                        BigDecimal.valueOf(item.getStartingPrice()), item.getCloseDate(), item.getItemID());
+            while (rs.next()) {
+                roles.add(rs.getString("RoleName"));
             }
-        } catch (SQLException ex) {
-            throw fail("save the item", ex);
+        } catch (Exception ex) {
+            // runDBQuery already showed the error
         }
-        fireChanged();
+        return roles;
+    }
+
+    // Creates a new user (userID 0) or updates an existing one. Returns true if it worked.
+    public static boolean saveUser(User user) {
+        String query;
+        if (user.getUserID() == 0) {
+            // The database picks the new UserID itself (AUTO_INCREMENT).
+            // PasswordHash is required by the table, but our app has no log-in screen.
+            query = "INSERT INTO User_Account "
+                    + "(RoleID, Username, PasswordHash, FirstName, LastName, Email, Phone) VALUES ("
+                    + "(SELECT RoleID FROM Role WHERE RoleName = " + sqlText(user.getRoleName()) + "), "
+                    + sqlText(user.getUsername()) + ", 'not-set', "
+                    + sqlText(user.getFirstName()) + ", " + sqlText(user.getLastName()) + ", "
+                    + sqlText(user.getEmail()) + ", " + sqlText(user.getPhone()) + ")";
+        } else {
+            query = "UPDATE User_Account SET "
+                    + "RoleID = (SELECT RoleID FROM Role WHERE RoleName = " + sqlText(user.getRoleName()) + "), "
+                    + "Username = " + sqlText(user.getUsername()) + ", "
+                    + "FirstName = " + sqlText(user.getFirstName()) + ", "
+                    + "LastName = " + sqlText(user.getLastName()) + ", "
+                    + "Email = " + sqlText(user.getEmail()) + ", "
+                    + "Phone = " + sqlText(user.getPhone()) + " "
+                    + "WHERE UserID = " + user.getUserID();
+        }
+        return runDBQuery(query, 'o');
     }
 
     // =====================================================================
-    //  BIDS (Bid JOIN User_Account JOIN Item)
+    //  CATEGORIES
     // =====================================================================
-    private static final String BID_SELECT =
-            "SELECT b.BidID, b.ItemID, b.BuyerID, b.BidAmount, b.BidTime, "
-            + "       CONCAT(u.FirstName, ' ', u.LastName) AS BuyerName, i.Title "
-            + "FROM Bid b "
-            + "JOIN User_Account u ON b.BuyerID = u.UserID "
-            + "JOIN Item i ON b.ItemID = i.ItemID ";
-
-    private static Bid mapBid(ResultSet rs) throws SQLException {
-        Timestamp time = rs.getTimestamp("BidTime");
-        java.time.LocalDateTime bidTime = null;
-        if (time != null) {
-            bidTime = time.toLocalDateTime();
-        }
-        return new Bid(rs.getInt("BidID"), rs.getInt("ItemID"), rs.getInt("BuyerID"),
-                rs.getBigDecimal("BidAmount").doubleValue(),
-                bidTime,
-                rs.getString("BuyerName"), rs.getString("Title"));
-    }
-
-    // All bids on one item, highest first
-    public static List<Bid> getBidsForItem(Item item) {
+    public static ArrayList<Category> getCategories() {
+        ArrayList<Category> categories = new ArrayList<>();
+        runDBQuery("SELECT CategoryID, CategoryName, Description FROM Category ORDER BY CategoryName", 's');
         try {
-            return query(BID_SELECT + "WHERE b.ItemID = ? ORDER BY b.BidAmount DESC, b.BidTime ASC, b.BidID ASC",
-                    DataStore::mapBid, item.getItemID());
-        } catch (SQLException ex) {
-            throw fail("load bids", ex);
+            while (rs.next()) {
+                categories.add(new Category(rs.getInt("CategoryID"), rs.getString("CategoryName"),
+                        rs.getString("Description")));
+            }
+        } catch (Exception ex) {
+            // runDBQuery already showed the error
         }
+        return categories;
+    }
+
+    // =====================================================================
+    //  ITEMS (each item is its own auction)
+    //  JOIN User_Account -> seller's name.  JOIN Category -> category name.
+    //  LEFT JOIN Bid + GROUP BY -> highest bid and number of bids
+    //  (LEFT JOIN keeps items that have no bids yet).
+    // =====================================================================
+    private static final String ITEM_SELECT =
+            "SELECT i.ItemID, i.SellerID, i.CategoryID, i.Title, i.Description, i.StartingPrice, "
+            + "i.CloseDate, i.ItemStatus, s.FirstName, s.LastName, c.CategoryName, "
+            + "MAX(b.BidAmount) AS HighBid, COUNT(b.BidID) AS BidCount "
+            + "FROM Item i "
+            + "JOIN User_Account s ON i.SellerID = s.UserID "
+            + "JOIN Category c ON i.CategoryID = c.CategoryID "
+            + "LEFT JOIN Bid b ON b.ItemID = i.ItemID ";
+
+    private static final String ITEM_GROUP_AND_ORDER =
+            " GROUP BY i.ItemID, i.SellerID, i.CategoryID, i.Title, i.Description, i.StartingPrice, "
+            + "i.CloseDate, i.ItemStatus, s.FirstName, s.LastName, c.CategoryName "
+            + "ORDER BY i.CloseDate, i.Title";
+
+    // Runs the item query with a WHERE part (or "" for all items)
+    private static ArrayList<Item> loadItems(String where) {
+        ArrayList<Item> items = new ArrayList<>();
+        runDBQuery(ITEM_SELECT + where + ITEM_GROUP_AND_ORDER, 's');
+        try {
+            while (rs.next()) {
+                Item item = new Item(rs.getInt("ItemID"), rs.getInt("SellerID"), rs.getInt("CategoryID"),
+                        rs.getString("Title"), blankIfNull(rs.getString("Description")), rs.getDouble("StartingPrice"),
+                        dateOnly(rs.getString("CloseDate")), rs.getString("ItemStatus"));
+                item.setDisplayInfo(rs.getString("FirstName") + " " + rs.getString("LastName"),
+                        rs.getString("CategoryName"), rs.getDouble("HighBid"), rs.getInt("BidCount"));
+                items.add(item);
+            }
+        } catch (Exception ex) {
+            // runDBQuery already showed the error
+        }
+        return items;
+    }
+
+    public static ArrayList<Item> getAllItems() {
+        return loadItems("");
+    }
+
+    public static ArrayList<Item> getItemsBySeller(User seller) {
+        return loadItems("WHERE i.SellerID = " + seller.getUserID());
+    }
+
+    // Open items in one category. categoryID 0 means every category.
+    public static ArrayList<Item> getOpenItems(int categoryID) {
+        if (categoryID == 0) {
+            return loadItems("WHERE i.ItemStatus = 'OPEN'");
+        }
+        return loadItems("WHERE i.ItemStatus = 'OPEN' AND i.CategoryID = " + categoryID);
+    }
+
+    public static Item getItem(int itemID) {
+        ArrayList<Item> found = loadItems("WHERE i.ItemID = " + itemID);
+        if (found.isEmpty()) {
+            return null;
+        }
+        return found.get(0);
+    }
+
+    // Creates a new item (itemID 0) or updates an existing one. Returns true if it worked.
+    public static boolean saveItem(Item item) {
+        String query;
+        if (item.getItemID() == 0) {
+            query = "INSERT INTO Item "
+                    + "(SellerID, CategoryID, Title, Description, StartingPrice, CloseDate, ItemStatus) VALUES ("
+                    + item.getSellerID() + ", " + item.getCategoryID() + ", "
+                    + sqlText(item.getTitle()) + ", " + sqlText(item.getDescription()) + ", "
+                    + item.getStartingPrice() + ", " + sqlText(item.getCloseDate()) + ", 'OPEN')";
+        } else {
+            query = "UPDATE Item SET "
+                    + "CategoryID = " + item.getCategoryID() + ", "
+                    + "Title = " + sqlText(item.getTitle()) + ", "
+                    + "Description = " + sqlText(item.getDescription()) + ", "
+                    + "StartingPrice = " + item.getStartingPrice() + ", "
+                    + "CloseDate = " + sqlText(item.getCloseDate()) + " "
+                    + "WHERE ItemID = " + item.getItemID();
+        }
+        return runDBQuery(query, 'o');
+    }
+
+    // =====================================================================
+    //  BIDS   (Bid JOIN User_Account, so each bid shows the bidder's name)
+    // =====================================================================
+
+    // Every bid on one item, highest first
+    public static ArrayList<Bid> getBidsForItem(Item item) {
+        ArrayList<Bid> bids = new ArrayList<>();
+        runDBQuery("SELECT b.BidID, b.ItemID, b.BuyerID, b.BidAmount, b.BidTime, u.FirstName, u.LastName "
+                + "FROM Bid b JOIN User_Account u ON b.BuyerID = u.UserID "
+                + "WHERE b.ItemID = " + item.getItemID() + " "
+                + "ORDER BY b.BidAmount DESC, b.BidTime, b.BidID", 's');
+        try {
+            while (rs.next()) {
+                bids.add(new Bid(rs.getInt("BidID"), rs.getInt("ItemID"), rs.getInt("BuyerID"),
+                        rs.getDouble("BidAmount"), dateTimeOnly(rs.getString("BidTime")),
+                        rs.getString("FirstName") + " " + rs.getString("LastName")));
+            }
+        } catch (Exception ex) {
+            // runDBQuery already showed the error
+        }
+        return bids;
     }
 
     /*
-     * Places a bid. Returns null if it worked, or a message saying why it was refused.
-     * Re-reads the item first so two windows can't both "win" with old prices.
+     * Places a bid. Returns "" if it worked, or a message saying why it was refused.
+     * It re-reads the item from the database first, so the price it checks is up to date.
      */
     public static String placeBid(Item item, User buyer, double amount) {
         Item current = getItem(item.getItemID());
@@ -374,206 +321,178 @@ public class DataStore {
             return "Your bid must be higher than the current bid of "
                     + Ui.money(current.getCurrentPrice()) + ".";
         }
-        try {
-            insert("INSERT INTO Bid (BuyerID, ItemID, BidAmount) VALUES (?, ?, ?)",
-                    buyer.getUserID(), item.getItemID(),
-                    BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP));
-        } catch (SQLException ex) {
-            throw fail("place the bid", ex);
+        // BidTime fills itself in (the column's DEFAULT is the current time)
+        String query = "INSERT INTO Bid (BuyerID, ItemID, BidAmount) VALUES ("
+                + buyer.getUserID() + ", " + item.getItemID() + ", " + String.format("%.2f", amount) + ")";
+        if (!runDBQuery(query, 'o')) {
+            return "The bid could not be saved.";
         }
-        fireChanged();
-        return null;
+        return "";
     }
 
     /*
-     * Admin closes an auction early: marks the item CLOSED, records which admin closed it,
-     * and records the Sale for the highest bid. Returns the winning bid, or null if nobody bid.
+     * An admin closes an auction early:
+     *  1. marks the item CLOSED and records which admin closed it and when,
+     *  2. records a Sale for the highest bid.
+     * Returns the winning bid, or null if nobody bid.
      */
     public static Bid closeItem(Item item, User admin) {
-        Bid winner;
-        try {
-            Integer adminID = null;
-            if (admin != null) {
-                adminID = admin.getUserID();
-            }
-            update("UPDATE Item SET ItemStatus = 'CLOSED', ClosedByAdminID = ?, ActualCloseDate = NOW() "
-                    + "WHERE ItemID = ?", adminID, item.getItemID());
-
-            List<Bid> bids = getBidsForItem(item);  // highest bid is first
-            winner = null;
-            if (!bids.isEmpty()) {
-                winner = bids.get(0);
-            }
-
-            if (winner != null) {
-                List<Integer> existingSale = query("SELECT SaleID FROM Sale WHERE WinningBidID = ?",
-                        rs -> rs.getInt("SaleID"), winner.getBidID());
-                if (existingSale.isEmpty()) {
-                    insert("INSERT INTO Sale (WinningBidID, SaleDate) VALUES (?, NOW())", winner.getBidID());
-                }
-            }
-        } catch (SQLException ex) {
-            throw fail("close the auction", ex);
+        String adminID = "NULL";
+        if (admin != null) {
+            adminID = "" + admin.getUserID();
         }
-        fireChanged();
+        runDBQuery("UPDATE Item SET ItemStatus = 'CLOSED', ClosedByAdminID = " + adminID
+                + ", ActualCloseDate = NOW() WHERE ItemID = " + item.getItemID(), 'o');
+
+        ArrayList<Bid> bids = getBidsForItem(item);   // highest bid is first
+        if (bids.isEmpty()) {
+            return null;
+        }
+        Bid winner = bids.get(0);
+
+        // Only record the sale once
+        int existingSales = 0;
+        runDBQuery("SELECT COUNT(*) AS SaleCount FROM Sale WHERE WinningBidID = " + winner.getBidID(), 's');
+        try {
+            if (rs.next()) {
+                existingSales = rs.getInt("SaleCount");
+            }
+        } catch (Exception ex) {
+            // runDBQuery already showed the error
+        }
+        if (existingSales == 0) {
+            runDBQuery("INSERT INTO Sale (WinningBidID, SaleDate) VALUES (" + winner.getBidID() + ", NOW())", 'o');
+        }
         return winner;
     }
 
     // =====================================================================
-    //  PAYMENT PLANS  (Sale -> winning Bid -> Item and User_Account, LEFT JOIN Payment_Plan)
+    //  PAYMENT PLANS
+    //  Sale -> winning Bid -> Item (title) and the buyer.
+    //  LEFT JOIN Payment_Plan keeps won items that don't have a plan yet.
     // =====================================================================
-    private static final String PLAN_SELECT =
-            "SELECT s.SaleID, i.Title, b.BidAmount, CONCAT(u.FirstName, ' ', u.LastName) AS BuyerName, "
-            + "       p.PlanID, p.PlanType, p.TermMonths, p.MonthlyInterestRate, p.StartDate "
-            + "FROM Sale s "
-            + "JOIN Bid b ON s.WinningBidID = b.BidID "
-            + "JOIN Item i ON b.ItemID = i.ItemID "
-            + "JOIN User_Account u ON b.BuyerID = u.UserID "
-            + "LEFT JOIN Payment_Plan p ON p.SaleID = s.SaleID ";
-
-    private static PaymentPlan mapPlan(ResultSet rs) throws SQLException {
-        // A sale with no plan yet gets default values the user can change
-        BigDecimal rate = rs.getBigDecimal("MonthlyInterestRate");
-        LocalDate start = toLocalDate(rs.getDate("StartDate"));
-        String type = rs.getString("PlanType");
-        int term = rs.getInt("TermMonths");
-
-        if (type == null) {
-            type = "Standard";
-        }
-        if (term == 0) {
-            term = 12;
-        }
-        double monthlyRate = 0.005;
-        if (rate != null) {
-            monthlyRate = rate.doubleValue();
-        }
-        if (start == null) {
-            start = LocalDate.now();
-        }
-
-        return new PaymentPlan(rs.getInt("PlanID"), rs.getInt("SaleID"), rs.getString("Title"),
-                rs.getString("BuyerName"), rs.getBigDecimal("BidAmount").doubleValue(),
-                type, term, monthlyRate, start);
-    }
-
-    // Every item this buyer has won, with its payment plan if one is saved
-    public static List<PaymentPlan> getPlansForBuyer(User buyer) {
+    public static ArrayList<PaymentPlan> getPlansForBuyer(User buyer) {
+        ArrayList<PaymentPlan> plans = new ArrayList<>();
+        runDBQuery("SELECT s.SaleID, i.Title, b.BidAmount, "
+                + "p.PlanID, p.PlanType, p.TermMonths, p.MonthlyInterestRate, p.StartDate "
+                + "FROM Sale s "
+                + "JOIN Bid b ON s.WinningBidID = b.BidID "
+                + "JOIN Item i ON b.ItemID = i.ItemID "
+                + "LEFT JOIN Payment_Plan p ON p.SaleID = s.SaleID "
+                + "WHERE b.BuyerID = " + buyer.getUserID() + " "
+                + "ORDER BY s.SaleDate, i.Title", 's');
         try {
-            return query(PLAN_SELECT + "WHERE b.BuyerID = ? ORDER BY s.SaleDate, i.Title",
-                    DataStore::mapPlan, buyer.getUserID());
-        } catch (SQLException ex) {
-            throw fail("load payment plans", ex);
-        }
-    }
-
-    // Creates the plan (planID 0) or updates it. Same method for both.
-    public static void savePlan(PaymentPlan plan) {
-        // MonthlyInterestRate is DECIMAL(5,4), so 0.5% per month is stored as 0.0050
-        BigDecimal rate = BigDecimal.valueOf(plan.getMonthlyRate()).setScale(4, RoundingMode.HALF_UP);
-        try {
-            if (!plan.hasSavedPlan()) {
-                int newID = insert("INSERT INTO Payment_Plan (SaleID, PlanType, TermMonths, MonthlyInterestRate, StartDate) "
-                        + "VALUES (?, ?, ?, ?, ?)",
-                        plan.getSaleID(), plan.getPlanType(), plan.getTermMonths(), rate, plan.getStartDate());
-                plan.setPlanID(newID);
-            } else {
-                update("UPDATE Payment_Plan SET PlanType = ?, TermMonths = ?, MonthlyInterestRate = ?, StartDate = ? "
-                        + "WHERE PlanID = ?",
-                        plan.getPlanType(), plan.getTermMonths(), rate, plan.getStartDate(), plan.getPlanID());
+            while (rs.next()) {
+                // A won item with no plan yet gets default values the user can change
+                String planType = rs.getString("PlanType");
+                if (planType == null) {
+                    planType = "Standard";
+                }
+                int termMonths = rs.getInt("TermMonths");
+                if (termMonths == 0) {
+                    termMonths = 12;
+                }
+                double monthlyRate = rs.getDouble("MonthlyInterestRate");
+                if (rs.getString("MonthlyInterestRate") == null) {
+                    monthlyRate = 0.005;
+                }
+                String startDate = rs.getString("StartDate");
+                if (startDate == null) {
+                    startDate = java.time.LocalDate.now().toString();
+                }
+                plans.add(new PaymentPlan(rs.getInt("PlanID"), rs.getInt("SaleID"), rs.getString("Title"),
+                        rs.getDouble("BidAmount"), planType, termMonths, monthlyRate, dateOnly(startDate)));
             }
-        } catch (SQLException ex) {
-            throw fail("save the payment plan", ex);
+        } catch (Exception ex) {
+            // runDBQuery already showed the error
         }
-        fireChanged();
+        return plans;
+    }
+
+    // Creates the plan (planID 0) or updates it. Returns true if it worked.
+    public static boolean savePlan(PaymentPlan plan) {
+        // MonthlyInterestRate is DECIMAL(5,4), so 0.5% per month is stored as 0.0050
+        String rate = String.format("%.4f", plan.getMonthlyRate());
+        String query;
+        if (plan.getPlanID() == 0) {
+            query = "INSERT INTO Payment_Plan (SaleID, PlanType, TermMonths, MonthlyInterestRate, StartDate) "
+                    + "VALUES (" + plan.getSaleID() + ", " + sqlText(plan.getPlanType()) + ", "
+                    + plan.getTermMonths() + ", " + rate + ", " + sqlText(plan.getStartDate()) + ")";
+        } else {
+            query = "UPDATE Payment_Plan SET "
+                    + "PlanType = " + sqlText(plan.getPlanType()) + ", "
+                    + "TermMonths = " + plan.getTermMonths() + ", "
+                    + "MonthlyInterestRate = " + rate + ", "
+                    + "StartDate = " + sqlText(plan.getStartDate()) + " "
+                    + "WHERE PlanID = " + plan.getPlanID();
+        }
+        return runDBQuery(query, 'o');
     }
 
     // =====================================================================
-    //  SALES LEADS  (PotentialSeller LEFT JOIN User_Account for the referrer's name)
+    //  SALES LEADS   (PotentialSeller LEFT JOIN User_Account for the referrer's name)
     // =====================================================================
     private static final String LEAD_SELECT =
             "SELECT l.PotentialSellerID, l.Name, l.PhoneNumber, l.EmailAddress, l.Notes, l.ReferringUserID, "
-            + "       CONCAT(u.FirstName, ' ', u.LastName) AS ReferrerName "
+            + "u.FirstName, u.LastName "
             + "FROM PotentialSeller l LEFT JOIN User_Account u ON l.ReferringUserID = u.UserID ";
 
-    private static PotentialSeller mapLead(ResultSet rs) throws SQLException {
-        return new PotentialSeller(rs.getInt("PotentialSellerID"), rs.getString("Name"),
-                rs.getString("PhoneNumber"), rs.getString("EmailAddress"), rs.getString("Notes"),
-                rs.getInt("ReferringUserID"), rs.getString("ReferrerName"));
-    }
-
-    public static List<PotentialSeller> getAllLeads() {
+    private static ArrayList<PotentialSeller> loadLeads(String query) {
+        ArrayList<PotentialSeller> leads = new ArrayList<>();
+        runDBQuery(query, 's');
         try {
-            return query(LEAD_SELECT + "ORDER BY l.Name", DataStore::mapLead);
-        } catch (SQLException ex) {
-            throw fail("load sales leads", ex);
-        }
-    }
-
-    public static List<PotentialSeller> getLeadsForUser(User user) {
-        try {
-            return query(LEAD_SELECT + "WHERE l.ReferringUserID = ? ORDER BY l.Name",
-                    DataStore::mapLead, user.getUserID());
-        } catch (SQLException ex) {
-            throw fail("load sales leads", ex);
-        }
-    }
-
-    // Creates a lead (ID 0) or updates it. Same method for both.
-    public static void saveLead(PotentialSeller lead) {
-        try {
-            if (lead.getPotentialSellerID() == 0) {
-                // PotentialSellerID has no AUTO_INCREMENT, so the program picks the next number itself
-                List<Integer> next = query("SELECT COALESCE(MAX(PotentialSellerID), 0) + 1 AS NextID FROM PotentialSeller",
-                        rs -> rs.getInt("NextID"));
-                int newID = next.get(0);
-                update("INSERT INTO PotentialSeller "
-                        + "(PotentialSellerID, Name, PhoneNumber, EmailAddress, Notes, ReferringUserID) "
-                        + "VALUES (?, ?, ?, ?, ?, ?)",
-                        newID, lead.getName(), lead.getPhoneNumber(), lead.getEmailAddress(), lead.getNotes(),
-                        lead.getReferringUserID());
-                lead.setPotentialSellerID(newID);
-            } else {
-                update("UPDATE PotentialSeller SET Name = ?, PhoneNumber = ?, EmailAddress = ?, Notes = ?, "
-                        + "ReferringUserID = ? WHERE PotentialSellerID = ?",
-                        lead.getName(), lead.getPhoneNumber(), lead.getEmailAddress(), lead.getNotes(),
-                        lead.getReferringUserID(), lead.getPotentialSellerID());
+            while (rs.next()) {
+                String referrer = "";
+                if (rs.getString("FirstName") != null) {
+                    referrer = rs.getString("FirstName") + " " + rs.getString("LastName");
+                }
+                leads.add(new PotentialSeller(rs.getInt("PotentialSellerID"), rs.getString("Name"),
+                        blankIfNull(rs.getString("PhoneNumber")), blankIfNull(rs.getString("EmailAddress")),
+                        blankIfNull(rs.getString("Notes")),
+                        rs.getInt("ReferringUserID"), referrer));
             }
-        } catch (SQLException ex) {
-            throw fail("save the sales lead", ex);
+        } catch (Exception ex) {
+            // runDBQuery already showed the error
         }
-        fireChanged();
+        return leads;
     }
 
-    // =====================================================================
-    //  PRICE HISTOGRAM (same price groups as Part 2/3), counted over open auctions
-    // =====================================================================
-    public static final String[] HISTOGRAM_LABELS = {"$0 - $5", "$5 - $10", "$10 - $20", "$20 - $50", "Over $50"};
+    public static ArrayList<PotentialSeller> getAllLeads() {
+        return loadLeads(LEAD_SELECT + "ORDER BY l.Name");
+    }
 
-    public static int[] getPriceHistogram() {
-        int[] bins = new int[HISTOGRAM_LABELS.length];
-        for (Item item : getOpenItems(null)) {
-            double price = item.getCurrentPrice();
-            if (price <= 5) {
-                bins[0]++;
-            } else if (price <= 10) {
-                bins[1]++;
-            } else if (price <= 20) {
-                bins[2]++;
-            } else if (price <= 50) {
-                bins[3]++;
-            } else {
-                bins[4]++;
+    public static ArrayList<PotentialSeller> getLeadsForUser(User user) {
+        return loadLeads(LEAD_SELECT + "WHERE l.ReferringUserID = " + user.getUserID() + " ORDER BY l.Name");
+    }
+
+    // Creates a lead (ID 0) or updates it. Returns true if it worked.
+    public static boolean saveLead(PotentialSeller lead) {
+        String query;
+        if (lead.getPotentialSellerID() == 0) {
+            // PotentialSellerID has no AUTO_INCREMENT, so we find the next number ourselves
+            int newID = 1;
+            runDBQuery("SELECT MAX(PotentialSellerID) AS HighestID FROM PotentialSeller", 's');
+            try {
+                if (rs.next()) {
+                    newID = rs.getInt("HighestID") + 1;
+                }
+            } catch (Exception ex) {
+                // runDBQuery already showed the error
             }
+            query = "INSERT INTO PotentialSeller "
+                    + "(PotentialSellerID, Name, PhoneNumber, EmailAddress, Notes, ReferringUserID) VALUES ("
+                    + newID + ", " + sqlText(lead.getName()) + ", " + sqlText(lead.getPhoneNumber()) + ", "
+                    + sqlText(lead.getEmailAddress()) + ", " + sqlText(lead.getNotes()) + ", "
+                    + lead.getReferringUserID() + ")";
+        } else {
+            query = "UPDATE PotentialSeller SET "
+                    + "Name = " + sqlText(lead.getName()) + ", "
+                    + "PhoneNumber = " + sqlText(lead.getPhoneNumber()) + ", "
+                    + "EmailAddress = " + sqlText(lead.getEmailAddress()) + ", "
+                    + "Notes = " + sqlText(lead.getNotes()) + ", "
+                    + "ReferringUserID = " + lead.getReferringUserID() + " "
+                    + "WHERE PotentialSellerID = " + lead.getPotentialSellerID();
         }
-        return bins;
-    }
-
-    // Used only by App to check the connection at start-up
-    public static void testConnection() throws SQLException {
-        Connection conn = Database.get();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM Item")) {
-            rs.next();
-        }
+        return runDBQuery(query, 'o');
     }
 }

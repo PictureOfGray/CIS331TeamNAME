@@ -1,12 +1,10 @@
 package teamname.teamnamegui;
 
-import java.time.LocalDateTime;
-
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
- * @purpose Class definition for one row of a Bid table (i.e. one bid), plus the bidder's name and the
- *          item title from JOIN queries, which prevents showing ID numbers.
+ * @date 12/10/2026
+ * @purpose One bid (one row of the Bid table), plus the bidder's name from a JOIN
+ *          so we show "Tyler User" instead of a BuyerID number.
  */
 public class Bid {
 
@@ -14,19 +12,16 @@ public class Bid {
     private int itemID;
     private int buyerID;
     private double amount;
-    private LocalDateTime bidTime;
-    private String buyerName;   // from JOIN with User_Account
-    private String itemTitle;   // from JOIN with Item
+    private String bidTime;     // when the bid was placed, as text from the database
+    private String buyerName;   // from the JOIN with User_Account
 
-    public Bid(int bidID, int itemID, int buyerID, double amount, LocalDateTime bidTime,
-               String buyerName, String itemTitle) {
+    public Bid(int bidID, int itemID, int buyerID, double amount, String bidTime, String buyerName) {
         this.bidID = bidID;
         this.itemID = itemID;
         this.buyerID = buyerID;
         this.amount = amount;
         this.bidTime = bidTime;
         this.buyerName = buyerName;
-        this.itemTitle = itemTitle;
     }
 
     public int getBidID() {
@@ -45,7 +40,7 @@ public class Bid {
         return amount;
     }
 
-    public LocalDateTime getBidTime() {
+    public String getBidTime() {
         return bidTime;
     }
 
@@ -53,7 +48,14 @@ public class Bid {
         return buyerName;
     }
 
-    public String getItemTitle() {
-        return itemTitle;
+    // Column titles that line up with toString() below
+    public static String header() {
+        return String.format("%-22s %10s   %s", "Bidder", "Amount", "Time");
+    }
+
+    // One line in a ListView
+    @Override
+    public String toString() {
+        return String.format("%-22s %10s   %s", buyerName, Ui.money(amount), bidTime);
     }
 }

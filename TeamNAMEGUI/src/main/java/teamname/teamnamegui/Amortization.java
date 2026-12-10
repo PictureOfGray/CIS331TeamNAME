@@ -1,41 +1,44 @@
 package teamname.teamnamegui;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
- * @purpose The Part 1/Part 3 amortization math. Instead of printing to the console,
- *          it now returns the rows so the GUI can show them in a TableView.
+ * @date 12/10/2026
+ * @purpose The Part 1 / Part 3 amortization math. Instead of printing to the console,
+ *          it builds the table as one String that the GUI shows in a TextArea.
  */
 public class Amortization {
 
-    // Smallest payment that pays off "price" in exactly "months" months
+    // Smallest monthly payment that pays off "price" in exactly "months" months
     public static double minimumPayment(double price, double monthlyRate, int months) {
-        if (months <= 0) {
-            return price;
-        }
-
         if (monthlyRate == 0) {
-            return price / months;   // we're pretending interest isn't real
+            return price / months;   // no interest: just split it evenly
         }
         return price * monthlyRate / (1 - Math.pow(1 + monthlyRate, -months));
     }
 
     /*
-     * Builds the month-by-month schedule.
+     * Builds the month-by-month table.
      * extraPayment is paid on top of the minimum each month (0 for none),
      * which can pay the plan off early.
      */
-    public static List<AmortizationRow> buildSchedule(double price, double monthlyRate, int months,
-                                                      double extraPayment, LocalDate startDate) {
-        List<AmortizationRow> rows = new ArrayList<>();
-        double payment = minimumPayment(price, monthlyRate, months) + extraPayment;
+    public static String buildTable(double price, double monthlyRate, int months,
+                                    double extraPayment, String startDate) {
+        double minimum = minimumPayment(price, monthlyRate, months);
+        double payment = minimum + extraPayment;
         double balance = price;
-        int month = 0;
+        double totalPaid = 0;
+        double totalInterest = 0;
+        LocalDate start = LocalDate.parse(startDate);
 
+        String table = "Amount financed: " + Ui.money(price)
+                + "     Minimum payment: " + Ui.money(minimum) + " per month"
+                + "     You pay: " + Ui.money(payment) + " per month\n\n";
+        table = table + String.format("%-6s %-11s %13s %11s %11s %11s %13s\n",
+                "Month", "Due Date", "Start Balance", "Interest", "Principal", "Payment", "Remaining");
+
+        int month = 0;
         // keep going until it's paid off (extra payments can end it early)
         while (balance > 0.005 && month < months) {
             month++;
@@ -43,21 +46,27 @@ public class Amortization {
             double interest = startingBalance * monthlyRate;
             double thisPayment = payment;
 
-            // last payment justs pay off what's left
+            // last payment: just pay off whatever is left
             if (thisPayment > startingBalance + interest || month == months) {
                 thisPayment = startingBalance + interest;
             }
 
-            double principal = thisPayment - interest;
-            balance = startingBalance - principal;   // only principal lowers the balance
+            double principal = thisPayment - interest;   // only the principal lowers the balance
+            balance = startingBalance - principal;
             if (balance < 0.005) {
                 balance = 0;
             }
+            totalPaid = totalPaid + thisPayment;
+            totalInterest = totalInterest + interest;
 
             // first payment is due one month after the plan starts
-            rows.add(new AmortizationRow(month, startDate.plusMonths(month), startingBalance,
-                    interest, principal, thisPayment, balance));
+            table = table + String.format("%-6d %-11s %13s %11s %11s %11s %13s\n",
+                    month, start.plusMonths(month).toString(), Ui.money(startingBalance),
+                    Ui.money(interest), Ui.money(principal), Ui.money(thisPayment), Ui.money(balance));
         }
-        return rows;
+
+        table = table + "\nPaid off in " + month + " months.  Total paid: " + Ui.money(totalPaid)
+                + "  (interest: " + Ui.money(totalInterest) + ")";
+        return table;
     }
 }

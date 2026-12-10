@@ -2,7 +2,7 @@ package teamname.teamnamegui;
 
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
- * @date 12/9/2026
+ * @date 12/10/2026
  * @purpose A sales lead: someone who might become a seller, referred by an existing user.
  *          Matches the PotentialSeller table, plus the referring user's name from a JOIN.
  */
@@ -36,15 +36,15 @@ public class PotentialSeller {
     }
 
     public String getPhoneNumber() {
-        return phoneNumber == null ? "" : phoneNumber;
+        return phoneNumber;
     }
 
     public String getEmailAddress() {
-        return emailAddress == null ? "" : emailAddress;
+        return emailAddress;
     }
 
     public String getNotes() {
-        return notes == null ? "" : notes;
+        return notes;
     }
 
     public int getReferringUserID() {
@@ -52,10 +52,18 @@ public class PotentialSeller {
     }
 
     public String getReferringUserName() {
-        return referringUserName == null ? "" : referringUserName;
+        return referringUserName;
     }
 
-    public void setPotentialSellerID(int potentialSellerID) {
-        this.potentialSellerID = potentialSellerID;
+    // Column titles that line up with toString() below
+    public static String header() {
+        return String.format("%-18s %-13s %-22s %-14s %s", "Name", "Phone", "Email", "Referred By", "Notes");
+    }
+
+    // One line in a ListView
+    @Override
+    public String toString() {
+        return String.format("%-18s %-13s %-22s %-14s %s",
+                name, phoneNumber, emailAddress, referringUserName, notes);
     }
 }
