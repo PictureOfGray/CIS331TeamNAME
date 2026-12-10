@@ -8,7 +8,7 @@ TODO By Friday:
 -Implement SQL database that more-or-less follows ERD
     -Ditch file loading/saving
     -Make script as described in specs to create and insert DB data [Done, more-or-less]
-    -Do we work with the database in real time, or load db, make changes, and save db?
+    -Do we work with the database in real time, or load db, make changes, and save db? [chosen to work in real time]
     -Use join queries effectively. i.e. an auction displays its bidders names, etc.
 -(update ERD and/or wireframes as needed)
 -Record presentation on Friday from 3:30-6

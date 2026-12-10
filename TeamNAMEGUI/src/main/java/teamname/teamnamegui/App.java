@@ -43,7 +43,7 @@ public class App extends Application {
     }
     
     
-    // USED FOR TESTING
+    // USED FOR TESTING. Sets up all the tables for the database.
     private void createAllTables() {
                 
         // I really hope this works. Just put this in pre-emptively =======
@@ -155,7 +155,7 @@ public class App extends Application {
         runDBQuery(createPaymentTable, 'o');
     }
     
-    // USED FOR TESTING
+    // USED FOR TESTING. Inserts test data for the database.
     private void insertDummyValues() {
         String insertRoles =
             "INSERT INTO Role (RoleID, RoleName) VALUES " +
