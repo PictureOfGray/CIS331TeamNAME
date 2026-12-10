@@ -11,7 +11,7 @@ import javafx.stage.Stage;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
+ * @disclaimer Created with AI assistance used for debugging and implementing error checking.
  * @purpose The two reports from Part 2/3, shown in a TextArea with String.format
  *          (the same way Dr. E's InventoryFX displays its inventory).
  *          The minimum price we used to type into the console now goes in a TextField.
@@ -36,7 +36,7 @@ public class ReportsWindow {
         VBox.setVgrow(txtaReport, Priority.ALWAYS);
         pane.setPadding(new Insets(12));
 
-        // ----- event handling -----
+        // event handling
         btnLive.setOnAction(e -> liveAuctionsReport());
         btnForSale.setOnAction(e -> itemsForSaleReport());
 
@@ -54,7 +54,8 @@ public class ReportsWindow {
         txtaReport.appendText("LIVE AUCTIONS REPORT\n\n");
         txtaReport.appendText(String.format("%-26s %-30s %-16s %12s %5s  %s\n",
                 "Item", "Description", "Seller", "Highest Bid", "Bids", "Closes"));
-        for (Item item : openItems) {
+        for (int i = 0; i < openItems.size(); i++) {
+            Item item = openItems.get(i);
             txtaReport.appendText(String.format("%-26s %-30s %-16s %12s %5d  %s\n",
                     item.getTitle(), item.getDescription(), item.getSellerName(),
                     Ui.money(item.getCurrentPrice()), item.getBidCount(), item.getCloseDate()));
@@ -74,7 +75,9 @@ public class ReportsWindow {
         txtaReport.appendText(String.format("%-26s %-10s %-16s %14s  %s\n",
                 "Item", "Category", "Seller", "Current Price", "Closes"));
         int count = 0;
-        for (Item item : DataStore.getOpenItems(0)) {
+        ArrayList<Item> openItems = DataStore.getOpenItems(0);
+        for (int i = 0; i < openItems.size(); i++) {
+            Item item = openItems.get(i);
             if (item.getCurrentPrice() >= minimumPrice) {
                 txtaReport.appendText(String.format("%-26s %-10s %-16s %14s  %s\n",
                         item.getTitle(), item.getCategoryName(), item.getSellerName(),

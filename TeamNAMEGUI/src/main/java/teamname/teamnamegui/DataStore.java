@@ -6,30 +6,30 @@ import java.util.ArrayList;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @purpose The ONE class that talks to the MySQL database. Every window calls these methods.
- *          We work with the database in real time: every save runs an INSERT or UPDATE right away.
- *          All queries go through Dr. E's runDBQuery helper, and JOIN queries turn
- *          ID numbers into names (e.g. a bid shows "Tyler User", not "BuyerID 2").
+ * @purpose This is the only class that talks to MySQL. Any CRUD operation calls one of these functions.
+ *          We chose to work with the database in real time.
+ *          JOIN queries turn ID numbers into names (e.g. a bid shows "Tyler User", not "BuyerID 2").
  */
 public class DataStore {
 
-    // Class level, readable anywhere (same as Dr. E's examples)
+    // Class level, readable anywhere
     static ResultSet rs;
     static Statement stmt;
     static Connection conn;
 
     /*
-     * Dr. E's runDBQuery helper, with three small changes:
-     *  1. It opens the connection once and re-uses it. (Opening a brand-new connection
-     *     for every query can hit MySQL's limit on open connections during a long demo.)
-     *  2. Errors show in a pop-up instead of System.out (Part 4: no console output).
+     * Same as example, with a few changes:
+     *  1. Re-uses open connection
+     *  2. Errors show in a pop-up
      *  3. It returns true if the query worked and false if it didn't.
-     *
-     * queryType Legend:
-     * 's' - SELECT Query
-     * 'o' - INSERT, UPDATE, DELETE Query
      */
     public static boolean runDBQuery(String query, char queryType) {
+        /*
+        * queryType Legend:
+        * 's' - SELECT Query
+        * 'o' - INSERT, UPDATE, DELETE Query
+        */
+
         String url = "jdbc:mysql://localhost:3306/javauser?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
         String username = "javauser";
         String password = "javapass";
@@ -58,7 +58,7 @@ public class DataStore {
     /*
      * Puts text inside single quotes for a SQL statement.
      * A single quote inside the text is doubled, which is how SQL writes it,
-     * so "Sisyphus's bolder" becomes 'Sisyphus''s bolder' and doesn't break the query.
+     * i.e. "Sisyphus's bolder" becomes 'Sisyphus''s bolder'.
      * Empty text becomes NULL.
      */
     public static String sqlText(String text) {
@@ -68,7 +68,7 @@ public class DataStore {
         return "'" + text.replace("'", "''") + "'";
     }
 
-    // Empty columns come back as null. This turns them into "" so lists don't show the word "null".
+    // Empty columns come back as null. This turns them into "" so lists don't show the word "null" and things don't break
     private static String blankIfNull(String text) {
         if (text == null) {
             return "";
@@ -76,7 +76,7 @@ public class DataStore {
         return text;
     }
 
-    // Database dates come back like "2026-12-06 00:00:00". This keeps just "2026-12-06".
+    // Database dates come back like "2026-12-06 00:00:00". This cuts the time to just "2026-12-06".
     private static String dateOnly(String dateTime) {
         if (dateTime == null) {
             return "";
@@ -87,7 +87,7 @@ public class DataStore {
         return dateTime;
     }
 
-    // Bid times come back like "2026-12-10 12:59:09.0". This keeps "2026-12-10 12:59:09".
+    // Bid times come back like "2026-12-10 12:59:09.0". This cuts the time to keeps "2026-12-10 12:59:09".
     private static String dateTimeOnly(String dateTime) {
         if (dateTime == null) {
             return "";
@@ -98,9 +98,9 @@ public class DataStore {
         return dateTime;
     }
 
-    // =====================================================================
-    //  USERS   (User_Account JOIN Role, so we get the role's name)
-    // =====================================================================
+    //-=+=-
+    //  USERS
+    //-=+=-
     private static final String USER_SELECT =
             "SELECT u.UserID, r.RoleName, u.Username, u.FirstName, u.LastName, u.Email, u.Phone "
             + "FROM User_Account u JOIN Role r ON u.RoleID = r.RoleID ";
@@ -116,21 +116,23 @@ public class DataStore {
                         rs.getString("Phone")));
             }
         } catch (Exception ex) {
-            // runDBQuery already showed the error
         }
         return users;
     }
 
+    // returns all Users
     public static ArrayList<User> getUsers() {
         return loadUsers(USER_SELECT + "ORDER BY u.FirstName, u.LastName");
     }
 
-    // roleName is "Buyer", "Seller" or "Admin"
+    // returns all users that are whatever roleName could be. roleName could be "Buyer", "Seller", or "Admin"
     public static ArrayList<User> getUsersByRole(String roleName) {
         return loadUsers(USER_SELECT + "WHERE r.RoleName = " + sqlText(roleName)
                 + " ORDER BY u.FirstName, u.LastName");
     }
 
+
+    // returns whatever user has the specified userID
     public static User getUser(int userID) {
         ArrayList<User> found = loadUsers(USER_SELECT + "WHERE u.UserID = " + userID);
         if (found.isEmpty()) {
@@ -139,6 +141,7 @@ public class DataStore {
         return found.get(0);
     }
 
+    // gets all role Names
     public static ArrayList<String> getRoleNames() {
         ArrayList<String> roles = new ArrayList<>();
         runDBQuery("SELECT RoleName FROM Role ORDER BY RoleID", 's');
@@ -147,21 +150,19 @@ public class DataStore {
                 roles.add(rs.getString("RoleName"));
             }
         } catch (Exception ex) {
-            // runDBQuery already showed the error
         }
         return roles;
     }
 
-    // Creates a new user (userID 0) or updates an existing one. Returns true if it worked.
+    // Creates a new user (which is userID 0) or updates an existing one. Returns true if it worked.
     public static boolean saveUser(User user) {
         String query;
         if (user.getUserID() == 0) {
-            // The database picks the new UserID itself (AUTO_INCREMENT).
-            // PasswordHash is required by the table, but our app has no log-in screen.
+            // The database picks the new UserID itself via AUTO_INCREMENT.
             query = "INSERT INTO User_Account "
-                    + "(RoleID, Username, PasswordHash, FirstName, LastName, Email, Phone) VALUES ("
+                    + "(RoleID, Username, FirstName, LastName, Email, Phone) VALUES ("
                     + "(SELECT RoleID FROM Role WHERE RoleName = " + sqlText(user.getRoleName()) + "), "
-                    + sqlText(user.getUsername()) + ", 'not-set', "
+                    + sqlText(user.getUsername()) + ", "
                     + sqlText(user.getFirstName()) + ", " + sqlText(user.getLastName()) + ", "
                     + sqlText(user.getEmail()) + ", " + sqlText(user.getPhone()) + ")";
         } else {
@@ -177,9 +178,9 @@ public class DataStore {
         return runDBQuery(query, 'o');
     }
 
-    // =====================================================================
+    //-=+=-
     //  CATEGORIES
-    // =====================================================================
+    //-=+=-
     public static ArrayList<Category> getCategories() {
         ArrayList<Category> categories = new ArrayList<>();
         runDBQuery("SELECT CategoryID, CategoryName, Description FROM Category ORDER BY CategoryName", 's');
@@ -189,17 +190,16 @@ public class DataStore {
                         rs.getString("Description")));
             }
         } catch (Exception ex) {
-            // runDBQuery already showed the error
         }
         return categories;
     }
 
-    // =====================================================================
+    //-=+=-
     //  ITEMS (each item is its own auction)
-    //  JOIN User_Account -> seller's name.  JOIN Category -> category name.
-    //  LEFT JOIN Bid + GROUP BY -> highest bid and number of bids
-    //  (LEFT JOIN keeps items that have no bids yet).
-    // =====================================================================
+    //  JOIN User_Account gives seller's name.  JOIN Category gives category name.
+    //  LEFT JOIN Bid + GROUP BY gives the highest bid and number of bids
+    //  (and LEFT JOIN keeps items that have no bids yet).
+    //-=+=-
     private static final String ITEM_SELECT =
             "SELECT i.ItemID, i.SellerID, i.CategoryID, i.Title, i.Description, i.StartingPrice, "
             + "i.CloseDate, i.ItemStatus, s.FirstName, s.LastName, c.CategoryName, "
@@ -228,7 +228,6 @@ public class DataStore {
                 items.add(item);
             }
         } catch (Exception ex) {
-            // runDBQuery already showed the error
         }
         return items;
     }
@@ -257,7 +256,7 @@ public class DataStore {
         return found.get(0);
     }
 
-    // Creates a new item (itemID 0) or updates an existing one. Returns true if it worked.
+    // Creates a new item (using itemID 0) or updates an existing one. Returns true if it worked.
     public static boolean saveItem(Item item) {
         String query;
         if (item.getItemID() == 0) {
@@ -278,9 +277,9 @@ public class DataStore {
         return runDBQuery(query, 'o');
     }
 
-    // =====================================================================
-    //  BIDS   (Bid JOIN User_Account, so each bid shows the bidder's name)
-    // =====================================================================
+    //-=+=-
+    //  BIDS   (Bid JOINs User_Account, so each bid shows the bidder's name)
+    //-=+=-
 
     // Every bid on one item, highest first
     public static ArrayList<Bid> getBidsForItem(Item item) {
@@ -296,7 +295,6 @@ public class DataStore {
                         rs.getString("FirstName") + " " + rs.getString("LastName")));
             }
         } catch (Exception ex) {
-            // runDBQuery already showed the error
         }
         return bids;
     }
@@ -307,6 +305,7 @@ public class DataStore {
      */
     public static String placeBid(Item item, User buyer, double amount) {
         Item current = getItem(item.getItemID());
+        // error checking
         if (current == null || !current.isOpen()) {
             return "This auction is closed.";
         }
@@ -321,7 +320,8 @@ public class DataStore {
             return "Your bid must be higher than the current bid of "
                     + Ui.money(current.getCurrentPrice()) + ".";
         }
-        // BidTime fills itself in (the column's DEFAULT is the current time)
+
+        // BidTime fills itself in since the default is current time
         String query = "INSERT INTO Bid (BuyerID, ItemID, BidAmount) VALUES ("
                 + buyer.getUserID() + ", " + item.getItemID() + ", " + String.format("%.2f", amount) + ")";
         if (!runDBQuery(query, 'o')) {
@@ -331,10 +331,10 @@ public class DataStore {
     }
 
     /*
-     * An admin closes an auction early:
-     *  1. marks the item CLOSED and records which admin closed it and when,
-     *  2. records a Sale for the highest bid.
-     * Returns the winning bid, or null if nobody bid.
+     * When an admin closes an auction early:
+     *  1. mark the item CLOSED and records which admin closed it and when,
+     *  2. record a Sale for the highest bid.
+     * Return the winning bid, or null if nobody bid.
      */
     public static Bid closeItem(Item item, User admin) {
         String adminID = "NULL";
@@ -358,7 +358,6 @@ public class DataStore {
                 existingSales = rs.getInt("SaleCount");
             }
         } catch (Exception ex) {
-            // runDBQuery already showed the error
         }
         if (existingSales == 0) {
             runDBQuery("INSERT INTO Sale (WinningBidID, SaleDate) VALUES (" + winner.getBidID() + ", NOW())", 'o');
@@ -366,11 +365,11 @@ public class DataStore {
         return winner;
     }
 
-    // =====================================================================
+    //-=+=-
     //  PAYMENT PLANS
-    //  Sale -> winning Bid -> Item (title) and the buyer.
-    //  LEFT JOIN Payment_Plan keeps won items that don't have a plan yet.
-    // =====================================================================
+    //  Sale -> winning Bid -> Item gets title and the buyer.
+    //  LEFT JOIN on Payment_Plan keeps won items that don't have a plan yet.
+    //-=+=-
     public static ArrayList<PaymentPlan> getPlansForBuyer(User buyer) {
         ArrayList<PaymentPlan> plans = new ArrayList<>();
         runDBQuery("SELECT s.SaleID, i.Title, b.BidAmount, "
@@ -388,28 +387,31 @@ public class DataStore {
                 if (planType == null) {
                     planType = "Standard";
                 }
+
                 int termMonths = rs.getInt("TermMonths");
                 if (termMonths == 0) {
                     termMonths = 12;
                 }
+
                 double monthlyRate = rs.getDouble("MonthlyInterestRate");
                 if (rs.getString("MonthlyInterestRate") == null) {
                     monthlyRate = 0.005;
                 }
+
                 String startDate = rs.getString("StartDate");
                 if (startDate == null) {
                     startDate = java.time.LocalDate.now().toString();
                 }
+
                 plans.add(new PaymentPlan(rs.getInt("PlanID"), rs.getInt("SaleID"), rs.getString("Title"),
                         rs.getDouble("BidAmount"), planType, termMonths, monthlyRate, dateOnly(startDate)));
             }
         } catch (Exception ex) {
-            // runDBQuery already showed the error
         }
         return plans;
     }
 
-    // Creates the plan (planID 0) or updates it. Returns true if it worked.
+    // Creates the plan (using planID 0) or updates it. Returns true if it worked.
     public static boolean savePlan(PaymentPlan plan) {
         // MonthlyInterestRate is DECIMAL(5,4), so 0.5% per month is stored as 0.0050
         String rate = String.format("%.4f", plan.getMonthlyRate());
@@ -429,9 +431,10 @@ public class DataStore {
         return runDBQuery(query, 'o');
     }
 
-    // =====================================================================
-    //  SALES LEADS   (PotentialSeller LEFT JOIN User_Account for the referrer's name)
-    // =====================================================================
+    //-=+=-
+    //  SALES LEADS   
+    //  PotentialSeller LEFT JOIN User_Account for the referrer's name
+    //-=+=-
     private static final String LEAD_SELECT =
             "SELECT l.PotentialSellerID, l.Name, l.PhoneNumber, l.EmailAddress, l.Notes, l.ReferringUserID, "
             + "u.FirstName, u.LastName "
@@ -452,7 +455,6 @@ public class DataStore {
                         rs.getInt("ReferringUserID"), referrer));
             }
         } catch (Exception ex) {
-            // runDBQuery already showed the error
         }
         return leads;
     }
@@ -477,8 +479,7 @@ public class DataStore {
                     newID = rs.getInt("HighestID") + 1;
                 }
             } catch (Exception ex) {
-                // runDBQuery already showed the error
-            }
+                }
             query = "INSERT INTO PotentialSeller "
                     + "(PotentialSellerID, Name, PhoneNumber, EmailAddress, Notes, ReferringUserID) VALUES ("
                     + newID + ", " + sqlText(lead.getName()) + ", " + sqlText(lead.getPhoneNumber()) + ", "

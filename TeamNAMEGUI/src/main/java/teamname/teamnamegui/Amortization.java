@@ -5,7 +5,7 @@ import java.time.LocalDate;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @purpose The Part 1 / Part 3 amortization math. Instead of printing to the console,
+ * @purpose Amortization logic. Instead of printing to the console,
  *          it builds the table as one String that the GUI shows in a TextArea.
  */
 public class Amortization {
@@ -13,7 +13,7 @@ public class Amortization {
     // Smallest monthly payment that pays off "price" in exactly "months" months
     public static double minimumPayment(double price, double monthlyRate, int months) {
         if (monthlyRate == 0) {
-            return price / months;   // no interest: just split it evenly
+            return price / months;   // no interest splits evenly
         }
         return price * monthlyRate / (1 - Math.pow(1 + monthlyRate, -months));
     }
@@ -32,6 +32,7 @@ public class Amortization {
         double totalInterest = 0;
         LocalDate start = LocalDate.parse(startDate);
 
+        // String that's the amortization table
         String table = "Amount financed: " + Ui.money(price)
                 + "     Minimum payment: " + Ui.money(minimum) + " per month"
                 + "     You pay: " + Ui.money(payment) + " per month\n\n";
@@ -46,7 +47,7 @@ public class Amortization {
             double interest = startingBalance * monthlyRate;
             double thisPayment = payment;
 
-            // last payment: just pay off whatever is left
+            // last payment pays off whatever is left
             if (thisPayment > startingBalance + interest || month == months) {
                 thisPayment = startingBalance + interest;
             }

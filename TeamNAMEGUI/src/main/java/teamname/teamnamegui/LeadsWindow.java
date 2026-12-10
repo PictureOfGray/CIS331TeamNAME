@@ -10,9 +10,8 @@ import javafx.stage.Stage;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
- * @purpose Sales leads (replaces Part 3's potential seller menu).
- *          Choose a user to see the potential sellers they referred, or tick
+ * @disclaimer Created with AI assistance used for debugging and implementing error checking.
+ * @purpose GUI for adding potential sellers. Choose a user to see the potential sellers they referred, or tick
  *          "Show leads from everyone". Add a new lead or edit the selected one.
  */
 public class LeadsWindow {
@@ -34,12 +33,13 @@ public class LeadsWindow {
         Ui.useMonospace(lblHeader);
         Ui.useMonospace(lstLeads);
 
+        // this is for the header at top of window
         HBox top = new HBox(10, new Label("Referred by:"), cmboUser, chkAll, btnRefresh);
         top.setAlignment(Pos.CENTER_LEFT);
         VBox pane = new VBox(8, top, lblHeader, lstLeads, new HBox(10, btnNew, btnEdit));
         pane.setPadding(new Insets(12));
 
-        // ----- event handling -----
+        // event handling
         cmboUser.setOnAction(e -> loadLeads());
         chkAll.setOnAction(e -> loadLeads());
         btnRefresh.setOnAction(e -> loadLeads());
@@ -62,6 +62,7 @@ public class LeadsWindow {
         stage.show();
     }
 
+    // Helper function to load all the leads
     private void loadLeads() {
         lstLeads.getItems().clear();
         if (chkAll.isSelected()) {

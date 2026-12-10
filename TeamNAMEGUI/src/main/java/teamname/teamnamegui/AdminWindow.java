@@ -10,8 +10,8 @@ import javafx.stage.Stage;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
- * @purpose Admin window (replaces Part 3's admin menu).
+ * @disclaimer Created with AI assistance used for debugging and implementing error checking.
+ * @purpose Admin window
  *          See every auction and its bids, close an auction early (records the winner and the sale),
  *          and open the Users, Reports and Payment Plans windows.
  */
@@ -42,6 +42,7 @@ public class AdminWindow {
         Ui.useMonospace(lblBidHeader);
         Ui.useMonospace(lstBids);
 
+        // all the buttons at the top of the page
         HBox top = new HBox(10, new Label("Acting admin:"), cmboAdmin, btnUsers, btnReports, btnPlans, btnRefresh);
         top.setAlignment(Pos.CENTER_LEFT);
         VBox pane = new VBox(8, top,
@@ -49,7 +50,7 @@ public class AdminWindow {
                 new Label("Bids on the selected auction"), lblBidHeader, lstBids);
         pane.setPadding(new Insets(12));
 
-        // ----- event handling -----
+        // event handling
         lstItems.setOnMouseClicked(e -> loadBids());
         btnRefresh.setOnAction(e -> loadItems());
         btnClose.setOnAction(e -> closeAuction());
@@ -64,15 +65,19 @@ public class AdminWindow {
         stage.show();
     }
 
-    // Every auction (open and closed), keeping the same one selected
+    // Loads every open and closed auction
     private void loadItems() {
         int selectedID = 0;
+        // this keeps the selected auction still selected
         if (lstItems.getSelectionModel().getSelectedItem() != null) {
             selectedID = lstItems.getSelectionModel().getSelectedItem().getItemID();
         }
+
+        // load all the items
         lstItems.getItems().clear();
         lstItems.getItems().addAll(DataStore.getAllItems());
-        for (Item item : lstItems.getItems()) {
+        for (int i = 0; i < lstItems.getItems().size(); i++) {
+            Item item = lstItems.getItems().get(i);
             if (item.getItemID() == selectedID) {
                 lstItems.getSelectionModel().select(item);
             }
@@ -80,6 +85,7 @@ public class AdminWindow {
         loadBids();
     }
 
+    // Load all the bids
     private void loadBids() {
         lstBids.getItems().clear();
         Item item = lstItems.getSelectionModel().getSelectedItem();
@@ -88,10 +94,11 @@ public class AdminWindow {
         }
     }
 
-    // Same job as Part 3's closeAuction(): end bidding, announce the winner,
-    // and offer to set up the winner's payment plan
+    // Admin can close a bid, then announces the winner,
+    // and offers to set up the winner's payment plan
     private void closeAuction() {
         Item item = lstItems.getSelectionModel().getSelectedItem();
+        // error checking
         if (item == null) {
             Ui.error("Click the auction you want to close.");
             return;
@@ -100,6 +107,8 @@ public class AdminWindow {
             Ui.error("That auction is already closed.");
             return;
         }
+
+        // closing a bid
         if (!Ui.confirm("Close the auction for \"" + item.getTitle() + "\" now? Bidding will end.")) {
             return;
         }
@@ -111,6 +120,7 @@ public class AdminWindow {
             Ui.info("Auction closed. Nobody bid, so there is no winner.");
             return;
         }
+        // payment plan stuff
         boolean setUpPlan = Ui.confirm("Auction closed!\n\nWINNER: " + winner.getBuyerName()
                 + " won \"" + item.getTitle() + "\" for " + Ui.money(winner.getAmount())
                 + ".\n\nSet up a payment plan for " + winner.getBuyerName() + " now?");

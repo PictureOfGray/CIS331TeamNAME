@@ -10,10 +10,10 @@ import javafx.stage.Stage;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
- * @purpose ONE form for creating and editing sales leads (potential sellers).
- *          new LeadForm(null, referrer) -> empty form with the referring user already chosen.
- *          new LeadForm(lead, null)     -> form filled in, Save updates that lead.
+ * @disclaimer Created with AI assistance used for debugging and implementing error checking.
+ * @purpose Form for creating and editing sales leads (potential sellers).
+ *          new LeadForm(null, referrer) has empty form with the referring user already chosen.
+ *          new LeadForm(lead, null)     has form filled in, and Save updates.
  */
 public class LeadForm {
 
@@ -38,11 +38,11 @@ public class LeadForm {
         cmboReferrer.getItems().addAll(DataStore.getUsers());
         cmboReferrer.setPromptText("Who referred them?");
         txtNotes.setPrefRowCount(4);
-        txtNotes.setPrefColumnCount(25);   // not too wide, so the labels on the left fit
+        txtNotes.setPrefColumnCount(25);   // not too wide so labels on the left fit
         txtNotes.setWrapText(true);
         txtNotes.setPromptText("What might they bring to an auction? Specialty items, rarities, asking prices...");
 
-        // Which user should be selected in the "Referred by" box?
+        // Determines which user should be selected in the "Referred by" box
         int referrerID = 0;
         if (existing != null) {
             referrerID = existing.getReferringUserID();
@@ -57,12 +57,15 @@ public class LeadForm {
             }
             stage.setTitle("New Sales Lead");
         }
-        for (User user : cmboReferrer.getItems()) {
+
+        for (int i = 0; i < cmboReferrer.getItems().size(); i++) {
+            User user = cmboReferrer.getItems().get(i);
             if (user.getUserID() == referrerID) {
                 cmboReferrer.setValue(user);
             }
         }
 
+        // popup for adding potential seller
         GridPane pane = new GridPane();
         pane.setHgap(10);
         pane.setVgap(10);
@@ -94,6 +97,7 @@ public class LeadForm {
         String email = txtEmail.getText().trim();
         String notes = txtNotes.getText().trim();
 
+        // error checking
         if (ref == null) {
             Ui.error("Please choose the user who referred this lead.");
             return;

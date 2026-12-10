@@ -11,9 +11,7 @@ import javafx.stage.Stage;
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
  * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified to our class level, tested it, and adapted it.
- * @purpose ONE form for creating and editing users (buyers, sellers and admins).
- *          new UserForm(null, "Seller") -> empty form with Seller already chosen.
- *          new UserForm(user, "")       -> form filled in, Save updates that user.
+ * @purpose Form for creating and editing users (be they buyers, sellers, or admins).
  */
 public class UserForm {
 
@@ -31,6 +29,7 @@ public class UserForm {
     private Button btnSave = new Button("Save");
     private Button btnCancel = new Button("Cancel");
 
+    // Constructor
     public UserForm(User existing, String presetRole) {
         this.existing = existing;
         this.presetRole = presetRole;
@@ -42,6 +41,7 @@ public class UserForm {
         cmboRole.getItems().addAll(DataStore.getRoleNames());
         txtPhone.setPromptText("10 digits, optional");
 
+        // populates depending if we're creating or editing
         if (existing == null) {
             cmboRole.setValue(presetRole);
             stage.setTitle("New User");
@@ -55,6 +55,7 @@ public class UserForm {
             stage.setTitle("Edit User");
         }
 
+        // sets up the window with all the forms for the info required
         GridPane pane = new GridPane();
         pane.setHgap(10);
         pane.setVgap(10);
@@ -82,6 +83,7 @@ public class UserForm {
         return savedUser;
     }
 
+    // Saves new user data
     private void save() {
         String role = cmboRole.getValue();
         String first = txtFirst.getText().trim();
@@ -90,6 +92,7 @@ public class UserForm {
         String email = txtEmail.getText().trim();
         String phone = txtPhone.getText().replace("-", "").replace(" ", "").replace("(", "").replace(")", "");
 
+        // error checking
         if (role == null) {
             Ui.error("Please choose a role.");
             return;
@@ -111,6 +114,7 @@ public class UserForm {
             return;
         }
 
+        // actual saving here
         int userID = 0;   // 0 = new user; the database picks the real UserID
         if (existing != null) {
             userID = existing.getUserID();

@@ -53,7 +53,8 @@ public class ItemForm {
             txtDescription.setText(existing.getDescription());
             txtPrice.setText(String.format("%.2f", existing.getStartingPrice()));
             dateClose.setValue(LocalDate.parse(existing.getCloseDate()));
-            for (Category category : cmboCategory.getItems()) {
+            for (int i = 0; i < cmboCategory.getItems().size(); i++) {
+                Category category = cmboCategory.getItems().get(i);
                 if (category.getCategoryID() == existing.getCategoryID()) {
                     cmboCategory.setValue(category);
                 }

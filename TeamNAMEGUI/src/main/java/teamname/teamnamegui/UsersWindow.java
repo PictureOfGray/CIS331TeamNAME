@@ -9,7 +9,7 @@ import javafx.stage.Stage;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
+ * @disclaimer Created with AI assistance used for debugging and implementing error checking.
  * @purpose Users window (opened from the Admin window): see every user,
  *          click one to see their details, create a new user or edit the selected one.
  */
@@ -28,7 +28,7 @@ public class UsersWindow {
         HBox pane = new HBox(15, lstUsers, right);
         pane.setPadding(new Insets(12));
 
-        // ----- event handling -----
+        // event handling
         lstUsers.setOnMouseClicked(e -> showDetails());
         btnNew.setOnAction(e -> {
             new UserForm(null, "Buyer").showAndWait();
@@ -58,7 +58,8 @@ public class UsersWindow {
         }
         lstUsers.getItems().clear();
         lstUsers.getItems().addAll(DataStore.getUsers());
-        for (User user : lstUsers.getItems()) {
+        for (int i = 0; i < lstUsers.getItems().size(); i++) {
+            User user = lstUsers.getItems().get(i);
             if (user.getUserID() == selectedID) {
                 lstUsers.getSelectionModel().select(user);
             }

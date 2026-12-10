@@ -3,13 +3,13 @@ package teamname.teamnamegui;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/9/2026
- * @purpose One row of the User_Account table (plus its role name from the Role table).
- *          toString() returns the person's name, so drop-down lists show names, never IDs.
+ * @purpose Class definition for one row of the User_Account table (plus role name from Role table).
+ *          toString() returns the person's name, so drop-down lists shows names.
  */
 public class User {
 
     private int userID;        // 0 = new user, not saved yet (the database assigns the real ID)
-    private String roleName;   // "Buyer", "Seller" or "Admin"
+    private String roleName;   // "Buyer", "Seller", or "Admin"
     private String username;
     private String firstName;
     private String lastName;

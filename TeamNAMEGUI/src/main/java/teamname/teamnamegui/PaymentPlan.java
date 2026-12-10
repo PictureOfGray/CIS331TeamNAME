@@ -3,21 +3,20 @@ package teamname.teamnamegui;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @purpose The payment plan for one item a buyer won (one Sale). Matches the Payment_Plan table.
- *          If the buyer won the item but no plan is saved yet, planID is 0 and the
- *          other values are defaults the user can change.
+ * @purpose Class definition for the payment plan for one item a buyer won.
  */
 public class PaymentPlan {
 
     private int planID;            // 0 = no plan saved yet for this sale
     private int saleID;
-    private String itemTitle;      // from the JOINs: Sale -> Bid -> Item
+    private String itemTitle;      // from the JOINs
     private double price;          // the winning bid = the amount being financed
     private String planType;       // "Standard" or "Accelerated"
     private int termMonths;        // 12, 24 or 36
     private double monthlyRate;    // as a decimal, e.g. 0.005 means 0.5% per month
     private String startDate;      // "YYYY-MM-DD"
 
+    // Constructor
     public PaymentPlan(int planID, int saleID, String itemTitle, double price, String planType,
                        int termMonths, double monthlyRate, String startDate) {
         this.planID = planID;

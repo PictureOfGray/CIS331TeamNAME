@@ -3,8 +3,7 @@ package teamname.teamnamegui;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @purpose A sales lead: someone who might become a seller, referred by an existing user.
- *          Matches the PotentialSeller table, plus the referring user's name from a JOIN.
+ * @purpose Class definition for someone who might become a seller
  */
 public class PotentialSeller {
 
@@ -16,6 +15,7 @@ public class PotentialSeller {
     private int referringUserID;
     private String referringUserName;
 
+    // Constructor
     public PotentialSeller(int potentialSellerID, String name, String phoneNumber, String emailAddress,
                            String notes, int referringUserID, String referringUserName) {
         this.potentialSellerID = potentialSellerID;

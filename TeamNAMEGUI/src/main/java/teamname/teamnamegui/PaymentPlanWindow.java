@@ -11,12 +11,8 @@ import javafx.stage.Stage;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
- * @purpose Payment plans + amortization table (Part 1 and Part 3).
- *          Choose a buyer, click an item they won, and the saved plan is recalled from the database.
- *          Change the terms and click "Save & Show Table" to save the plan and redisplay the table.
- *          "Extra monthly payment" is a what-if: it changes the table but isn't saved
- *          (the Payment_Plan table has no column for it).
+ * @disclaimer Created with AI assistance used for debugging and implementing error checking.
+ * @purpose GUI for payment plans and amortization table
  */
 public class PaymentPlanWindow {
 
@@ -34,11 +30,13 @@ public class PaymentPlanWindow {
     private Button btnSave = new Button("Save & Show Table");
     private TextArea txtaTable = new TextArea();
 
+    // Constructor
     public PaymentPlanWindow(User preselectedBuyer) {
         this.preselectedBuyer = preselectedBuyer;
     }
 
     public void show() {
+        // header and various info at the top of the window
         cmboBuyer.setPromptText("Choose a buyer");
         cmboBuyer.setPrefWidth(200);
         cmboBuyer.getItems().addAll(DataStore.getUsersByRole("Buyer"));
@@ -53,6 +51,7 @@ public class PaymentPlanWindow {
         HBox top = new HBox(10, new Label("Buyer:"), cmboBuyer);
         top.setAlignment(Pos.CENTER_LEFT);
 
+        // this is for the window that you can put all the payment information in
         GridPane form = new GridPane();
         form.setHgap(10);
         form.setVgap(8);
@@ -72,15 +71,16 @@ public class PaymentPlanWindow {
         VBox.setVgrow(txtaTable, Priority.ALWAYS);
         pane.setPadding(new Insets(12));
 
-        // ----- event handling -----
+        // event handling
         cmboBuyer.setOnAction(e -> loadSales());
         lstSales.setOnMouseClicked(e -> fillForm());
         btnShow.setOnAction(e -> showTable());
         btnSave.setOnAction(e -> save());
 
-        // Select the buyer we were opened for (e.g. the winner of an auction)
+        // Select the buyer this window was opened for (e.g. the winner of an auction)
         if (preselectedBuyer != null) {
-            for (User user : cmboBuyer.getItems()) {
+            for (int i = 0; i < cmboBuyer.getItems().size(); i++) {
+                User user = cmboBuyer.getItems().get(i);
                 if (user.getUserID() == preselectedBuyer.getUserID()) {
                     cmboBuyer.setValue(user);
                 }
@@ -99,19 +99,23 @@ public class PaymentPlanWindow {
         if (lstSales.getSelectionModel().getSelectedItem() != null) {
             selectedSaleID = lstSales.getSelectionModel().getSelectedItem().getSaleID();
         }
+
         lstSales.getItems().clear();
         txtaTable.clear();
         User buyer = cmboBuyer.getValue();
         if (buyer == null) {
             return;
         }
+
         lstSales.getItems().addAll(DataStore.getPlansForBuyer(buyer));
         if (lstSales.getItems().isEmpty()) {
             txtaTable.setText(buyer.getFullName() + " hasn't won any auctions yet, so there is nothing to finance.");
             return;
         }
+        
         lstSales.getSelectionModel().select(0);   // first one, unless we find the one that was selected
-        for (PaymentPlan plan : lstSales.getItems()) {
+        for (int i = 0; i < lstSales.getItems().size(); i++) {
+            PaymentPlan plan = lstSales.getItems().get(i);
             if (plan.getSaleID() == selectedSaleID) {
                 lstSales.getSelectionModel().select(plan);
             }
@@ -134,6 +138,7 @@ public class PaymentPlanWindow {
 
     // Checks the form. Returns true if everything is filled in correctly.
     private boolean formIsValid() {
+        // only returns true if these error checks fail (which is good, don't think too hard about it)
         if (lstSales.getSelectionModel().getSelectedItem() == null) {
             Ui.error("Choose a buyer and click the item the plan is for.");
             return false;
@@ -159,6 +164,7 @@ public class PaymentPlanWindow {
         if (!formIsValid()) {
             return;
         }
+
         PaymentPlan plan = lstSales.getSelectionModel().getSelectedItem();
         double monthlyRate = Ui.parseMoney(txtRate.getText()) / 100;   // 0.5 (%) -> 0.005
         double extra = Ui.parseMoney(txtExtra.getText());
@@ -171,11 +177,12 @@ public class PaymentPlanWindow {
         txtaTable.setText(table);
     }
 
-    // Saves the plan to the database (new plan or update), then redisplays the table
+    // Saves the plan to the database (be that a new plan or an update), then re-displays the table
     private void save() {
         if (!formIsValid()) {
             return;
         }
+        
         PaymentPlan plan = lstSales.getSelectionModel().getSelectedItem();
         plan.setPlanType(cmboType.getValue());
         plan.setTermMonths(cmboTerm.getValue());

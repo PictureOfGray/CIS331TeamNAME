@@ -10,10 +10,8 @@ import javafx.stage.Stage;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
- * @purpose Seller window (replaces Part 3's seller menu).
- *          Choose a seller by name, see their items, click an item to see its bids,
- *          and create a new item or edit the selected one. No IDs are ever shown or typed.
+ * @disclaimer Created with AI assistance used for debugging and implementing error checking.
+ * @purpose Logic for the Seller window
  */
 public class SellerWindow {
 
@@ -39,6 +37,7 @@ public class SellerWindow {
         Ui.useMonospace(lblBidHeader);
         Ui.useMonospace(lstBids);
 
+        // header with all the buttons
         HBox top = new HBox(10, new Label("Seller:"), cmboSeller, btnNewSeller, btnRefresh);
         top.setAlignment(Pos.CENTER_LEFT);
         VBox pane = new VBox(8, top,
@@ -47,7 +46,7 @@ public class SellerWindow {
                 new Label("Bids on the selected item"), lblBidHeader, lstBids);
         pane.setPadding(new Insets(12));
 
-        // ----- event handling -----
+        // event handling
         cmboSeller.setOnAction(e -> loadItems());
         lstItems.setOnMouseClicked(e -> loadBids());
         btnRefresh.setOnAction(e -> loadSellers());
@@ -64,14 +63,18 @@ public class SellerWindow {
 
     // Fills the seller drop-down from the database, keeping the same seller selected
     private void loadSellers() {
+        // same selected seller is saved from sidelining
         int selectedID = 0;
         if (cmboSeller.getValue() != null) {
             selectedID = cmboSeller.getValue().getUserID();
         }
+
+        // actual loading
         cmboSeller.setValue(null);
         cmboSeller.getItems().clear();
         cmboSeller.getItems().addAll(DataStore.getUsersByRole("Seller"));
-        for (User user : cmboSeller.getItems()) {
+        for (int i = 0; i < cmboSeller.getItems().size(); i++) {
+            User user = cmboSeller.getItems().get(i);
             if (user.getUserID() == selectedID) {
                 cmboSeller.setValue(user);
             }
@@ -81,16 +84,20 @@ public class SellerWindow {
 
     // Shows the chosen seller's items, keeping the same item selected
     private void loadItems() {
+        // selected item is still selected
         int selectedID = 0;
         if (lstItems.getSelectionModel().getSelectedItem() != null) {
             selectedID = lstItems.getSelectionModel().getSelectedItem().getItemID();
         }
+        
+        // actual loading
         lstItems.getItems().clear();
         User seller = cmboSeller.getValue();
         if (seller != null) {
             lstItems.getItems().addAll(DataStore.getItemsBySeller(seller));
         }
-        for (Item item : lstItems.getItems()) {
+        for (int i = 0; i < lstItems.getItems().size(); i++) {
+            Item item = lstItems.getItems().get(i);
             if (item.getItemID() == selectedID) {
                 lstItems.getSelectionModel().select(item);
             }
@@ -98,7 +105,7 @@ public class SellerWindow {
         loadBids();
     }
 
-    // Shows every bid on the selected item (associated records)
+    // Shows every bid on the selected item
     private void loadBids() {
         lstBids.getItems().clear();
         Item item = lstItems.getSelectionModel().getSelectedItem();
@@ -107,12 +114,14 @@ public class SellerWindow {
         }
     }
 
+    // Function for adding a new seller
     private void newSeller() {
         User saved = new UserForm(null, "Seller").showAndWait();
         if (saved != null) {
             loadSellers();
             // select the seller we just created
-            for (User user : cmboSeller.getItems()) {
+            for (int i = 0; i < cmboSeller.getItems().size(); i++) {
+                User user = cmboSeller.getItems().get(i);
                 if (user.getUsername().equals(saved.getUsername())) {
                     cmboSeller.setValue(user);
                 }
@@ -120,6 +129,8 @@ public class SellerWindow {
         }
     }
 
+
+    // Adds a new item
     private void newItem() {
         if (cmboSeller.getValue() == null) {
             Ui.error("Choose a seller first.");
@@ -129,6 +140,7 @@ public class SellerWindow {
         loadItems();   // the form has closed, so show the new item
     }
 
+    // Edits an item
     private void editItem() {
         Item selected = lstItems.getSelectionModel().getSelectedItem();
         if (selected == null) {

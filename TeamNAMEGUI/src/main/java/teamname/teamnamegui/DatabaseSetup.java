@@ -39,7 +39,6 @@ public class DatabaseSetup {
                 + "UserID INT AUTO_INCREMENT PRIMARY KEY, "
                 + "RoleID INT NOT NULL, "
                 + "Username VARCHAR(30) NOT NULL UNIQUE, "
-                + "PasswordHash VARCHAR(255) NOT NULL, "
                 + "FirstName VARCHAR(40) NOT NULL, "
                 + "LastName VARCHAR(40) NOT NULL, "
                 + "Email VARCHAR(100) NOT NULL UNIQUE, "
@@ -120,11 +119,11 @@ public class DatabaseSetup {
                 + "(4, 'Misc', 'Miscellaneous items')", 'o');
 
         DataStore.runDBQuery("INSERT INTO User_Account "
-                + "(UserID, RoleID, Username, PasswordHash, FirstName, LastName, Email, Phone, IsActive) VALUES "
-                + "(1, 2, 'Laura', 'hash1', 'Laura', 'User', 'laura@test.com', '5551111111', TRUE), "
-                + "(2, 1, 'Tyler', 'hash2', 'Tyler', 'User', 'tyler@test.com', '5552222222', TRUE), "
-                + "(3, 1, 'Colin', 'hash3', 'Colin', 'User', 'colin@test.com', '5553333333', TRUE), "
-                + "(4, 3, 'Admin', 'hash4', 'Admin', 'User', 'admin@test.com', '5554444444', TRUE)", 'o');
+                + "(UserID, RoleID, Username, FirstName, LastName, Email, Phone, IsActive) VALUES "
+                + "(1, 2, 'Laura', 'Laura', 'User', 'laura@test.com', '5551111111', TRUE), "
+                + "(2, 1, 'Tyler', 'Tyler', 'User', 'tyler@test.com', '5552222222', TRUE), "
+                + "(3, 1, 'Colin', 'Colin', 'User', 'colin@test.com', '5553333333', TRUE), "
+                + "(4, 3, 'Admin', 'Admin', 'User', 'admin@test.com', '5554444444', TRUE)", 'o');
 
         DataStore.runDBQuery("INSERT INTO Item "
                 + "(ItemID, SellerID, CategoryID, Title, Description, StartingPrice, ItemStatus, CloseDate) VALUES "

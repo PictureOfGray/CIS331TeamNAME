@@ -3,7 +3,7 @@ package teamname.teamnamegui;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/9/2026
- * @purpose One row of the Category table. toString() returns the name for lists.
+ * @purpose Class Declaration for one row of the Category table, used for categorizing auction items. toString() returns the name for lists.
  */
 public class Category {
 

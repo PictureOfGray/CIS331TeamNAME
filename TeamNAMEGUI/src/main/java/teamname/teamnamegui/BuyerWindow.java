@@ -10,10 +10,10 @@ import javafx.stage.Stage;
 /**
  * @authors Dorian Crawford, Laura Elmore, Daniel Haddadin, Mason Noufal, Tyler Ryu, Qiuxuan Xiong, Yuyao Yang
  * @date 12/10/2026
- * @disclaimer AI-ASSISTED (Claude): drafted with AI help; the team reviewed it, simplified it to our class level, tested it, and adapted it.
- * @purpose Buyer window (replaces Part 3's buyer menu).
+ * @disclaimer Created with AI assistance used for debugging and implementing error checking.
+ * @purpose Buyer window & functions.
  *          Click a category to see its open auctions, click an auction to see every bid
- *          (bidders by name), and place a bid. Also opens this buyer's payment plans.
+ *          and place a bid. Also opens this buyer's payment plans.
  */
 public class BuyerWindow {
 
@@ -30,6 +30,7 @@ public class BuyerWindow {
     private Button btnBid = new Button("Place Bid");
 
     public void show() {
+        // header stuff at the top of the window
         cmboBuyer.setPromptText("Choose a buyer");
         cmboBuyer.setPrefWidth(200);
         lstCategories.setPrefWidth(150);
@@ -45,7 +46,7 @@ public class BuyerWindow {
         Ui.useMonospace(lblBidHeader);
         Ui.useMonospace(lstBids);
 
-        // ----- layout: buyer on top, categories on the left, auctions + bids in the center -----
+        // layout: buyer on top, item categories on the left, auctions + bids in the center
         HBox top = new HBox(10, new Label("Buyer:"), cmboBuyer, btnNewBuyer, btnPlans, btnRefresh);
         top.setAlignment(Pos.CENTER_LEFT);
         top.setPadding(new Insets(0, 0, 10, 0));
@@ -64,7 +65,7 @@ public class BuyerWindow {
         pane.setCenter(center);
         pane.setPadding(new Insets(12));
 
-        // ----- event handling -----
+        // event handling
         lstCategories.setOnMouseClicked(e -> loadItems());
         lstItems.setOnMouseClicked(e -> loadBids());
         btnBid.setOnAction(e -> placeBid());
@@ -81,6 +82,7 @@ public class BuyerWindow {
         stage.show();
     }
 
+    // Helper function. Reloads all the data in the window
     private void refresh() {
         loadBuyers();
         loadCategories();
@@ -89,30 +91,38 @@ public class BuyerWindow {
 
     // Fills the buyer drop-down, keeping the same buyer selected
     private void loadBuyers() {
+        // keeps the same buyer selected before the load
         int selectedID = 0;
         if (cmboBuyer.getValue() != null) {
             selectedID = cmboBuyer.getValue().getUserID();
         }
+
+        // actual loading
         cmboBuyer.setValue(null);
         cmboBuyer.getItems().clear();
         cmboBuyer.getItems().addAll(DataStore.getUsersByRole("Buyer"));
-        for (User user : cmboBuyer.getItems()) {
+        for (int i = 0; i < cmboBuyer.getItems().size(); i++) {
+            User user = cmboBuyer.getItems().get(i);
             if (user.getUserID() == selectedID) {
                 cmboBuyer.setValue(user);
             }
         }
     }
 
-    // "All categories" first (ID 0), then every category from the database
+    // Loads all categories.
     private void loadCategories() {
+        // this is the "all categories" category
         int selectedID = 0;
         if (lstCategories.getSelectionModel().getSelectedItem() != null) {
             selectedID = lstCategories.getSelectionModel().getSelectedItem().getCategoryID();
         }
+
+        // this is the rest of the categories
         lstCategories.getItems().clear();
         lstCategories.getItems().add(new Category(0, "All categories", ""));
         lstCategories.getItems().addAll(DataStore.getCategories());
-        for (Category category : lstCategories.getItems()) {
+        for (int i = 0; i < lstCategories.getItems().size(); i++) {
+            Category category = lstCategories.getItems().get(i);
             if (category.getCategoryID() == selectedID) {
                 lstCategories.getSelectionModel().select(category);
             }
@@ -121,17 +131,23 @@ public class BuyerWindow {
 
     // Open auctions in the selected category, keeping the same auction selected
     private void loadItems() {
+        // all categories
         int categoryID = 0;
         if (lstCategories.getSelectionModel().getSelectedItem() != null) {
             categoryID = lstCategories.getSelectionModel().getSelectedItem().getCategoryID();
         }
+
+        // same item selected as pre-load
         int selectedID = 0;
         if (lstItems.getSelectionModel().getSelectedItem() != null) {
             selectedID = lstItems.getSelectionModel().getSelectedItem().getItemID();
         }
+
+        // actual loading
         lstItems.getItems().clear();
         lstItems.getItems().addAll(DataStore.getOpenItems(categoryID));
-        for (Item item : lstItems.getItems()) {
+        for (int i = 0; i < lstItems.getItems().size(); i++) {
+            Item item = lstItems.getItems().get(i);
             if (item.getItemID() == selectedID) {
                 lstItems.getSelectionModel().select(item);
             }
@@ -139,7 +155,7 @@ public class BuyerWindow {
         loadBids();
     }
 
-    // Shows the selected auction's details and every bid on it, bidders by name
+    // Shows the selected auction's details and every bid on it
     private void loadBids() {
         lstBids.getItems().clear();
         lblDetails.setText("");
@@ -151,11 +167,13 @@ public class BuyerWindow {
         }
     }
 
+    // Logic for placing a bid on an auction
     private void placeBid() {
         User buyer = cmboBuyer.getValue();
         Item item = lstItems.getSelectionModel().getSelectedItem();
         double amount = Ui.parseMoney(txtBid.getText());
 
+        // error checking
         if (buyer == null) {
             Ui.error("Choose which buyer you are at the top first.");
             return;
@@ -169,6 +187,7 @@ public class BuyerWindow {
             return;
         }
 
+        // bid placement logic, which writes to database
         String problem = DataStore.placeBid(item, buyer, amount);
         if (problem.isEmpty()) {
             txtBid.clear();
@@ -180,11 +199,14 @@ public class BuyerWindow {
         loadItems();   // show the new price and the new bid
     }
 
+    // Logic for making a new buyer
     private void newBuyer() {
         User saved = new UserForm(null, "Buyer").showAndWait();
         if (saved != null) {
+            // reloads list of buyers
             loadBuyers();
-            for (User user : cmboBuyer.getItems()) {
+            for (int i = 0; i < cmboBuyer.getItems().size(); i++) {
+                User user = cmboBuyer.getItems().get(i);
                 if (user.getUsername().equals(saved.getUsername())) {
                     cmboBuyer.setValue(user);
                 }
