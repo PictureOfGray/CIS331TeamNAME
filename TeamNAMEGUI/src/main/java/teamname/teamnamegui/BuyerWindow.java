@@ -161,7 +161,7 @@ public class BuyerWindow {
         lblDetails.setText("");
         Item item = lstItems.getSelectionModel().getSelectedItem();
         if (item != null) {
-            lblDetails.setText(item.getTitle() + ": " + item.getDescription()
+            lblDetails.setText("Item Info: " + item.getTitle() + ": " + item.getDescription()
                     + "    (Seller: " + item.getSellerName() + ")");
             lstBids.getItems().addAll(DataStore.getBidsForItem(item));
         }

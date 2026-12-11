@@ -41,7 +41,7 @@ public class SellerWindow {
         HBox top = new HBox(10, new Label("Seller:"), cmboSeller, btnNewSeller, btnRefresh);
         top.setAlignment(Pos.CENTER_LEFT);
         VBox pane = new VBox(8, top,
-                new Label("Items for sale (click one to see its bids)"), lblItemHeader, lstItems,
+                new Label("Your items for sale (click an auction to see its bids)"), lblItemHeader, lstItems,
                 new HBox(10, btnNewItem, btnEditItem),
                 new Label("Bids on the selected item"), lblBidHeader, lstBids);
         pane.setPadding(new Insets(12));

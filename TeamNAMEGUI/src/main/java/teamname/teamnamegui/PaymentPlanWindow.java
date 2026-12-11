@@ -41,7 +41,7 @@ public class PaymentPlanWindow {
         cmboBuyer.setPrefWidth(200);
         cmboBuyer.getItems().addAll(DataStore.getUsersByRole("Buyer"));
         lstSales.setPrefHeight(100);
-        cmboType.getItems().addAll("Standard", "Accelerated");
+        cmboType.getItems().addAll("Standard");
         cmboTerm.getItems().addAll(12, 24, 36);
         txtRate.setPrefWidth(70);
         txtExtra.setPrefWidth(70);
@@ -63,8 +63,6 @@ public class PaymentPlanWindow {
         form.add(new HBox(8, txtRate, new Label("e.g. 0.5 = 0.5% per month = about 6% per year")), 1, 2);
         form.add(new Label("Start date:"), 0, 3);
         form.add(dateStart, 1, 3);
-        form.add(new Label("Extra monthly payment ($):"), 0, 4);
-        form.add(new HBox(8, txtExtra, new Label("(what-if, not saved)")), 1, 4);
         form.add(new HBox(10, btnSave, btnShow), 1, 5);
 
         VBox pane = new VBox(10, top, new Label("Items this buyer won (click one)"), lstSales, form, txtaTable);
